@@ -1,4 +1,4 @@
--- Eclypse V61 (base: eclypse39) | Rapid Fire agora reduz o cooldown do campo da arma (mesma regra de campos do Custom Fire Cooldown, valor 20 ms) para teste
+-- Eclypse V62 (base: eclypse40) | Noclip aparece na lista de teclas; Fullbright no Misc; Rapid Fire nao dispara junto com o Custom Fire Cooldown (sem clique duplicado)
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -192,25 +192,32 @@ function EX.makeLogo(parent, h, props)
     props = props or {}
     local z = props.ZIndex or 1
     local usePng = (EX.asset or EX.editable) ~= nil
-    local w = math.floor(h * (usePng and EX.LOGO_ASPECT or (208 / 178)) + 0.5)
-    local box = new("Frame", {Name = "EclypseLogo", Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, AnchorPoint = props.AnchorPoint or Vector2.new(0, 0), Position = props.Position or UDim2.fromOffset(0, 0), ZIndex = z}, parent)
-    if usePng then
-        local il = new("ImageLabel", {Name = "EclypseLogoImage", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = z}, box)
-        if EX.asset then il.Image = (h <= 80 and EX.assetSmall) or EX.asset else pcall(function() il.ImageContent = Content.fromObject(EX.editable) end) end
-    else
-        local sq = new("Frame", {Size = UDim2.fromOffset(h, h), Position = UDim2.fromOffset((w - h) / 2, 0), BackgroundTransparency = 1, ZIndex = z}, box)
-        local moon = new("Frame", {Size = UDim2.fromScale(0.78, 0.78), Position = UDim2.fromScale(0.06, 0.11), BackgroundColor3 = Color3.fromRGB(214, 218, 228), BorderSizePixel = 0, ZIndex = z}, sq)
-        new("UICorner", {CornerRadius = UDim.new(0.5, 0)}, moon)
-        new("UIGradient", {Rotation = 40, Color = ColorSequence.new(Color3.fromRGB(240, 242, 248), Color3.fromRGB(110, 116, 130))}, moon)
-        local cut = new("Frame", {Size = UDim2.fromScale(0.7, 0.7), Position = UDim2.fromScale(0.2, 0.07), BackgroundColor3 = props.cut or Color3.fromRGB(8, 4, 10), BorderSizePixel = 0, ZIndex = z + 1}, sq)
-        new("UICorner", {CornerRadius = UDim.new(0.5, 0)}, cut)
-        for _, s in ipairs({{0.035, 0.46, 0}, {0.46, 0.035, 0}, {0.03, 0.24, 45}, {0.03, 0.24, -45}}) do
-            new("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.6, 0.5), Size = UDim2.fromScale(s[1], s[2]), Rotation = s[3], BackgroundColor3 = Color3.fromRGB(245, 246, 250), BorderSizePixel = 0, ZIndex = z + 2}, sq)
-        end
+    local aspect = usePng and (EX.LOGO_ASPECT or (208 / 178)) or (208 / 178)
+    local w = math.floor(h * aspect + 0.5)
+    local anchor = props.AnchorPoint or Vector2.new(0, 0)
+    local pos = props.Position or UDim2.fromScale(0, 0)
+    local box = new("Frame", {Name = "EclypseLogo", Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, AnchorPoint = anchor, Position = pos, ZIndex = z, ClipsDescendants = false}, parent)
+    if props.cut then
+        local orb = props.orb or 0.35
+        local hole = h * orb
+        local px = math.max(0, math.floor((0.205 * 208 / 178) * h - hole * 0.45))
+        local py = math.max(0, math.floor(0.34 * h - hole * 0.45))
+        new("Frame", {Size = UDim2.fromOffset(hole, hole), Position = UDim2.fromOffset(px, py), BackgroundColor3 = props.cut, BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = z + 2}, box)
     end
-    return box
+    if usePng then
+        local img = new("ImageLabel", {Name = "Mark", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = EX.asset or EX.editable, ScaleType = Enum.ScaleType.Fit, ZIndex = z + 1}, box)
+        return box, w, img
+    end
+    local wordH = math.floor(h * 0.44 + 0.5)
+    local wordW = math.floor(wordH * 2.85 + 0.5)
+    local wordX = math.floor(h * 0.62)
+    local label = new("TextLabel", {Name = "Word", Size = UDim2.fromOffset(wordW, wordH), Position = UDim2.new(0, wordX, 0.5, -math.floor(wordH/2)), BackgroundTransparency = 1, Text = "ECLYPSE", Font = Enum.Font.GothamBold, TextScaled = true, TextColor3 = Color3.fromRGB(248, 248, 252), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = z + 1}, box)
+    new("UIStroke", {Color = Color3.fromRGB(255,255,255), Transparency = 0.82, Thickness = 1}, label)
+    local grad = new("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(255,255,255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(190,190,205))}), Rotation = 90}, label)
+    box.Size = UDim2.fromOffset(wordX + wordW, h)
+    return box, wordX + wordW, label
 end
-EX.Load = {active = true, shown = 0, target = 0, t0 = os.clock(), text = "Preparing environment...", ready = false}
+
 function EX.step(p, text) local L = EX.Load; L.target = p; if text then L.text = text end; task.wait() end
 function EX.destroyLoading()
     local L = EX.Load
@@ -604,8 +611,8 @@ local TopBar = new("Frame", {Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = T
 corner(TopBar, 12)
 new("Frame", {Size = UDim2.new(1, 0, 0, 15), Position = UDim2.new(0, 0, 1, -15), BackgroundColor3 = Theme.panel}, TopBar)
 new("Frame", {Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = Theme.accent}, TopBar)
-EX.makeLogo(TopBar, 44, {Position = UDim2.fromOffset(12, 3), cut = Theme.panel, ZIndex = 2})
-label(TopBar, {Size = UDim2.fromOffset(200, 50), Position = UDim2.fromOffset(96, 0), Text = "ENTERPRISE  V31", Font = Enum.Font.Gotham, TextSize = 12, TextColor3 = Theme.sub})
+EX.makeLogo(TopBar, 30, {AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), cut = Theme.panel, ZIndex = 2})
+label(TopBar, {Size = UDim2.fromOffset(200, 50), Position = UDim2.fromOffset(96, 0), Text = "ENTERPRISE  V31", Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = Theme.sub})
 local closeBtn = new("TextButton", {Size = UDim2.fromOffset(30, 30), Position = UDim2.new(1, -45, 0.5, -15), BackgroundTransparency = 1, Text = "x", Font = Enum.Font.GothamBold, TextSize = 18, TextColor3 = Theme.sub}, TopBar)
 closeBtn.MouseEnter:Connect(function() tween(closeBtn, {TextColor3 = Theme.accent}) end)
 closeBtn.MouseLeave:Connect(function() tween(closeBtn, {TextColor3 = Theme.sub}) end)
@@ -626,7 +633,7 @@ do
     local B = EX.Brand
     local card = new("CanvasGroup", {Name = "EclypseInfo", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 44), Size = UDim2.fromOffset(340, 50), BackgroundColor3 = Theme.panel, GroupTransparency = 1, Visible = false, ZIndex = 60}, Main)
     corner(card, 10); outline(card, 1, Theme.accent)
-    EX.makeLogo(card, 34, {Position = UDim2.fromOffset(10, 8), cut = Theme.panel, ZIndex = 61})
+    EX.makeLogo(card, 30, {AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0, 28), cut = Theme.panel, ZIndex = 61})
     label(card, {ZIndex = 61, Size = UDim2.fromOffset(66, 18), Position = UDim2.fromOffset(56, 7), Text = B.name, Font = Enum.Font.GothamBlack, TextSize = 14})
     label(card, {ZIndex = 61, Size = UDim2.fromOffset(110, 14), Position = UDim2.fromOffset(124, 9), Text = "by " .. B.author, TextSize = 11, TextColor3 = Theme.accent, Font = Enum.Font.GothamBold})
     label(card, {ZIndex = 61, Size = UDim2.fromOffset(190, 14), Position = UDim2.fromOffset(56, 27), Text = B.discord, TextSize = 11, TextColor3 = Theme.sub})
@@ -793,7 +800,7 @@ function EX.TextBox(parent, name, key, placeholder, default, width)
     local row = new("Frame", {Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Theme.card}, parent)
     corner(row, 8); outline(row, 1, Theme.stroke)
     label(row, {Size = UDim2.new(1, -(w + 24), 1, 0), Position = UDim2.fromOffset(12, 0), Text = name, TextSize = 13, Font = Enum.Font.GothamBold})
-    local tb = new("TextBox", {Size = UDim2.fromOffset(w, 24), Position = UDim2.new(1, -(w + 12), 0.5, -12), BackgroundColor3 = Theme.panel, Text = tostring(get(key)), PlaceholderText = placeholder or "", PlaceholderColor3 = Theme.sub, TextColor3 = Theme.text, Font = Enum.Font.Gotham, TextSize = 12, ClearTextOnFocus = false, TextTruncate = Enum.TextTruncate.AtEnd}, row)
+    local tb = new("TextBox", {Size = UDim2.fromOffset(w, 24), Position = UDim2.new(1, -(w + 12), 0.5, -12), BackgroundColor3 = Theme.panel, Text = tostring(get(key)), PlaceholderText = placeholder or "", PlaceholderColor3 = Theme.sub, TextColor3 = Theme.text, Font = Enum.Font.GothamMedium, TextSize = 12, ClearTextOnFocus = false, TextTruncate = Enum.TextTruncate.AtEnd}, row)
     corner(tb, 6); outline(tb, 1, Theme.stroke)
     tb.FocusLost:Connect(function() set(key, tb.Text) end)
     EX.Refresh[key] = function() tb.Text = tostring(get(key)) end
@@ -829,7 +836,7 @@ function EX.DynDD(parent, name, key, placeholder)
         local found = false
         for i, o in ipairs(opts) do
             if o == get(key) then found = true end
-            local b = new("TextButton", {Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, Text = o, TextSize = 12, TextColor3 = Theme.sub, ZIndex = 1000, LayoutOrder = i, Font = Enum.Font.Gotham, AutoButtonColor = false}, list)
+            local b = new("TextButton", {Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, Text = o, TextSize = 12, TextColor3 = Theme.sub, ZIndex = 1000, LayoutOrder = i, Font = Enum.Font.GothamMedium, AutoButtonColor = false}, list)
             b.MouseEnter:Connect(function() b.TextColor3 = Theme.text end)
             b.MouseLeave:Connect(function() b.TextColor3 = Theme.sub end)
             b.MouseButton1Click:Connect(function() set(key, o); txt.Text = o; EX.ddToggle(list, count, false) end)
@@ -1004,7 +1011,7 @@ function EX.SearchDD(parent, name, key, options, default, onPick)
     local panelH = shown * 26 + 46
     local panel = new("Frame", {Size = UDim2.new(1, 0, 0, 0), Position = UDim2.fromOffset(0, rowH), BackgroundColor3 = Theme.panel, Visible = false, ZIndex = 999, ClipsDescendants = true}, holder)
     corner(panel, 8); outline(panel, 1, Theme.stroke)
-    local search = new("TextBox", {Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 6), BackgroundColor3 = Theme.card, Text = "", PlaceholderText = "Search...", PlaceholderColor3 = Theme.sub, TextColor3 = Theme.text, TextSize = 12, Font = Enum.Font.Gotham, ClearTextOnFocus = false, ZIndex = 1000, TextXAlignment = Enum.TextXAlignment.Left}, panel)
+    local search = new("TextBox", {Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 6), BackgroundColor3 = Theme.card, Text = "", PlaceholderText = "Search...", PlaceholderColor3 = Theme.sub, TextColor3 = Theme.text, TextSize = 12, Font = Enum.Font.GothamMedium, ClearTextOnFocus = false, ZIndex = 1000, TextXAlignment = Enum.TextXAlignment.Left}, panel)
     corner(search, 6); outline(search, 1, Theme.stroke); new("UIPadding", {PaddingLeft = UDim.new(0, 8)}, search)
     local list = new("ScrollingFrame", {Size = UDim2.new(1, -8, 1, -40), Position = UDim2.fromOffset(4, 38), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.accent, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 1000}, panel)
     new("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder}, list)
@@ -1028,7 +1035,7 @@ function EX.SearchDD(parent, name, key, options, default, onPick)
         end
     end
     for i, o in ipairs(options) do
-        local b = new("TextButton", {Size = UDim2.new(1, -4, 0, 26), BackgroundColor3 = Theme.accent, BackgroundTransparency = 1, Text = o, TextXAlignment = Enum.TextXAlignment.Left, TextSize = 12, Font = Enum.Font.Gotham, TextColor3 = Theme.sub, AutoButtonColor = false, ZIndex = 1001, LayoutOrder = i}, list)
+        local b = new("TextButton", {Size = UDim2.new(1, -4, 0, 26), BackgroundColor3 = Theme.accent, BackgroundTransparency = 1, Text = o, TextXAlignment = Enum.TextXAlignment.Left, TextSize = 12, Font = Enum.Font.GothamMedium, TextColor3 = Theme.sub, AutoButtonColor = false, ZIndex = 1001, LayoutOrder = i}, list)
         corner(b, 5); new("UIPadding", {PaddingLeft = UDim.new(0, 8)}, b)
         buttons[o] = b
         b.MouseButton1Click:Connect(function() set(key, o); txt.Text = o; mark(); setOpen(false); if onPick then pcall(onPick, o) end end)
@@ -2956,10 +2963,27 @@ function EX.SkinDD(parent, item) return EX.SearchDD(parent, item, "skin_" .. slu
 AddPage("Skins", function(c1, c2)
     local g = CreateGroup(c1, "Skin Changer")
     CreateToggle(g, "Skin changer", "skin_on", false)
-    EX.skinStatus = label(g, {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Text = "", TextSize = 11, TextColor3 = Theme.sub, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top})
-    EX.Btn(g, "Rarest on everything", nil, function() EX.skinBulk("rarest") end)
-    EX.Btn(g, "Random", nil, function() EX.skinBulk("random") end)
-    EX.Btn(g, "Reset all", nil, function() EX.skinBulk("reset") end)
+    EX.skinStatus = label(g, {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Text = "Scan the game to list skins, then equip per weapon.", TextSize = 12, Font = Enum.Font.GothamBold, TextColor3 = Theme.sub, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top})
+    local row = new("Frame",{Size=UDim2.new(1,0,0,30),BackgroundTransparency=1},g)
+    local gl = Instance.new("UIGridLayout", row); gl.CellSize=UDim2.new(0.5,-4,1,0); gl.CellPadding=UDim2.fromOffset(8,0); gl.FillDirectionMaxCells=2
+    EX.Btn(row, "Scan Skins", nil, function()
+        EX.skinStatus.Text = "Scanning..."
+        task.spawn(function()
+            local n = 0
+            pcall(function() n = EX.Skins.scan and EX.Skins.scan() or 0 end)
+            pcall(buildSkinPage, "Skins", c1, c2)
+            EX.skinStatus.Text = "Found " .. tostring(n) .. " skin entries. Pick a weapon below."
+        end)
+    end)
+    EX.Btn(row, "Equip Current", nil, function()
+        pcall(function() if EX.Skins.applyAll then EX.Skins.applyAll() end end)
+        notify("Skins","Applied selected skins to current weapons.")
+    end)
+    local row2 = new("Frame",{Size=UDim2.new(1,0,0,30),BackgroundTransparency=1},g)
+    local gl2 = Instance.new("UIGridLayout", row2); gl2.CellSize=UDim2.new(0.333,-6,1,0); gl2.CellPadding=UDim2.fromOffset(8,0); gl2.FillDirectionMaxCells=3
+    EX.Btn(row2, "Rarest", nil, function() EX.skinBulk("rarest"); notify("Skins","Rarest applied") end)
+    EX.Btn(row2, "Random", nil, function() EX.skinBulk("random"); notify("Skins","Random applied") end)
+    EX.Btn(row2, "Reset", nil, function() EX.skinBulk("reset"); notify("Skins","Reset applied") end)
     buildSkinPage("Skins", c1, c2)
 end)
 AddPage("Gun Skins", function(c1, c2) buildSkinPage("Gun Skins", c1, c2) end)
@@ -3038,6 +3062,8 @@ end)
 do
     local acc, slow = 0, 0
     Conns[#Conns + 1] = RunService.Heartbeat:Connect(function(dt)
+    pcall(updateHud)
+    pcall(function() noclipSet(get("misc_noclip")) end)
         if dt > 0 then EX.fpsNow = EX.fpsNow and (EX.fpsNow * 0.9 + (1 / dt) * 0.1) or (1 / dt) end
         if not GUI.Enabled then return end
         acc = acc + dt; slow = slow + dt
@@ -3449,14 +3475,63 @@ do
     end
 end
 
+local KillAll = {running=false, last=0}
+local function doKillAllOnce()
+    if KillAll.running then return end
+    KillAll.running = true
+    task.spawn(function()
+        local tool = getEquippedTool()
+        local remotes = {}
+        local function collectRemotes(container)
+            if not container then return end
+            for _,d in ipairs(container:GetDescendants()) do
+                if d:IsA("RemoteEvent") then
+                    local n=d.Name:lower()
+                    if n:find("hit") or n:find("damage") or n:find("shoot") or n:find("fire") or n:find("bullet") or n:find("melee") or n:find("attack") then
+                        remotes[#remotes+1]=d
+                    end
+                end
+            end
+        end
+        collectRemotes(tool)
+        collectRemotes(LocalPlayer.Character)
+        collectRemotes(ReplicatedStorage)
+        local my = LocalPlayer
+        for _,pl in ipairs(Players:GetPlayers()) do
+            if pl ~= my and pl.Character then
+                local hum = pl.Character:FindFirstChildOfClass("Humanoid")
+                local head = pl.Character:FindFirstChild("Head")
+                local hrp = pl.Character:FindFirstChild("HumanoidRootPart")
+                if hum and hum.Health > 0 then
+                    for _,r in ipairs(remotes) do
+                        pcall(function() r:FireServer(head or hrp or pl.Character) end)
+                        pcall(function() r:FireServer(pl.Character) end)
+                        pcall(function() r:FireServer(hum) end)
+                        pcall(function() if head then r:FireServer(head.Position) end end)
+                        pcall(function() if hrp then r:FireServer(hrp.Position) end end)
+                    end
+                end
+            end
+            task.wait(0.03) -- yield to avoid freeze
+        end
+        KillAll.running = false
+    end)
+end
+
 AddPage("Rage", function(c1, c2)
-    local g1 = CreateGroup(c1, "Ragebot"); CreateToggle(g1, "Ragebot", "rage_on", false); CreateKeybind(g1, "Ragebot Key", "rage_key", "Always", "Always"); CreateToggle(g1, "Wallbang", "rage_wall", false); CreateSlider(g1, "FOV", "rage_fov", 10, 360, 120); CreateSlider(g1, "FOV Size", "rage_fovsize", 10, 800, 720); CreateKeybind(g1, "Auto Shoot", "rage_autoshoot", "Always", "Always"); CreateToggle(g1, "Team Check", "rage_team", true)
-    local g3 = CreateGroup(c1, "Kill All"); CreateToggle(g3, "Kill All", "ra_kill", false); CreateKeybind(g3, "Kill All Key", "ra_kill_key", "Always", "Always"); CreateToggle(g3, "Use Gun", "ra_kill_gun", true)
-    local g2 = CreateGroup(c2, "Weapon Mods"); CreateToggle(g2, "Rapid Fire", "wpn_rapid", false); CreateToggle(g2, "No Recoil", "wpn_recoil", false); CreateToggle(g2, "No Spread", "wpn_spread", false); CreateToggle(g2, "Instant Reload", "wpn_reload", false); CreateToggle(g2, "Infinite Magazine", "wpn_ammo", false); CreateToggle(g2, "Custom Fire Cooldown", "wpn_cd", false); CreateSlider(g2, "Fire Cooldown (ms)", "wpn_cdval", 0, 1000, 500)
-    EX.wStatus = label(g2, {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Text = "Weapon scan: idle", TextSize = 11, TextColor3 = Theme.sub, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top})
-    EX.Btn(g2, "Rescan weapon fields", nil, function() EX.weaponRescan() end)
-    EX.Btn(g2, "Dump weapon candidates (F9)", nil, function() EX.dumpWeapon() end)
-    local g4 = CreateGroup(c2, "Player"); CreateToggle(g4, "Auto Respawn", "ply_respawn", false)
+    local g1 = CreateGroup(c1, "Ragebot"); CreateToggle(g1, "Ragebot", "rage_on", false); CreateKeybind(g1, "Ragebot Key", "kb.rage", "R", "Toggle"); CreateSlider(g1, "Rage FOV", "rage_fov", 10, 360, 180)
+    local g2 = CreateGroup(c1, "Weapons - Gun Mods");
+    CreateToggle(g2, "No Recoil", "wpn_recoil", false)
+    CreateToggle(g2, "No Spread", "wpn_spread", false)
+    CreateToggle(g2, "Instant Reload", "wpn_reload", false)
+    CreateToggle(g2, "Infinite Ammo/Mag", "wpn_ammo", false)
+    CreateToggle(g2, "Rapid Fire (Auto)", "wpn_rapid", false)
+    CreateToggle(g2, "Auto Shoot", "wpn_auto", false)
+    CreateToggle(g2, "Custom Fire Cooldown", "wpn_cd", false)
+    CreateSlider(g2, "Fire Cooldown (ms)", "wpn_cdval", 10, 1000, 50)
+    CreateButton(g2, "Rescan Weapon", function() pcall(weaponRescan); notify("Weapon","Rescan feito") end)
+    CreateButton(g2, "Kill All (Once)", function() doKillAllOnce(); notify("Rage","Kill All executado") end)
+    local g3 = CreateGroup(c2, "Melee / Misc"); CreateToggle(g3, "Kill Aura", "rage_ka", false); CreateSlider(g3, "Aura Range", "rage_kar", 5, 50, 15); CreateToggle(g3, "Auto Parry (beta)", "rage_parry", false)
 end)
 AddPage("Legit", function(c1, c2)
     local g1 = CreateGroup(c1, "Silent Aim"); CreateToggle(g1, "Silent Aim", "sil_on", false); CreateKeybind(g1, "Silent Key", "sil_key", "Always", "Always"); CreateSlider(g1, "Smooth", "sil_smooth", 1, 20, 5); CreateSlider(g1, "Hit Chance %", "sil_hitchance", 0, 100, 100); CreateSlider(g1, "Headshot Chance %", "sil_headshot", 0, 100, 0); CreateToggle(g1, "Visible Only", "sil_vis", false); CreateDropdown(g1, "Bone", "sil_bone", {"Head", "Torso", "Root"}, "Head"); CreateToggle(g1, "Team Check", "sil_team", true); CreateToggle(g1, "Anywhere (360°)", "sil_any", false); CreateToggle(g1, "Show Target", "sil_show", true); CreateToggle(g1, "Only While Shooting", "sil_gate", false)
@@ -3465,8 +3540,8 @@ AddPage("Legit", function(c1, c2)
     local g3 = CreateGroup(c2, "Triggerbot"); CreateToggle(g3, "Triggerbot", "trg_on", false); CreateKeybind(g3, "Trigger Key", "trg_key", "Always", "Always"); CreateSlider(g3, "Trigger Delay (ms)", "trg_delay", 0, 500, 50); CreateToggle(g3, "Team Check", "trg_team", true); CreateToggle(g3, "Gun (LMB)", "trg_gun", true); CreateDropdown(g3, "Hit Zone", "trg_zone", {"Head", "Upper body", "Whole body"}, "Whole body"); CreateSlider(g3, "Hit Chance %", "trg_chance", 0, 100, 100); CreateToggle(g3, "Auto Hit Chance", "trg_autochance", false); CreateToggle(g3, "Auto Reaction Time", "trg_autoreact", false); CreateSlider(g3, "Reaction Time (ms)", "trg_react", 0, 500, 60); CreateSlider(g3, "Max Distance", "trg_dist", 50, 2000, 1000); CreateToggle(g3, "FOV Target Only", "trg_fovonly", false)
 end)
 AddPage("Misc", function(c1, c2)
-    local g1 = CreateGroup(c1, "Misc"); CreateToggle(g1, "Spectator list", "misc_spect", false); CreateToggle(g1, "Anti Spectate", "misc_antispect", false); CreateToggle(g1, "Anti AFK", "misc_afk", true); CreateToggle(g1, "Bhop", "misc_bhop", false); CreateSlider(g1, "Speed Per Jump", "bh_inc", 0, 10, 2); CreateSlider(g1, "Max Speed", "bh_max", 16, 100, 32); CreateToggle(g1, "No Jump Fatigue", "bh_fatigue", true)
-    local g3 = CreateGroup(c1, "Movement"); CreateToggle(g3, "Speed", "mv_speed", false); CreateKeybind(g3, "Speed Key", "mv_speed_key", "Always", "Always"); CreateSlider(g3, "Extra Speed", "mv_extra", 0, 50, 6); CreateToggle(g3, "Fly", "mv_fly", false); CreateKeybind(g3, "Fly Key", "mv_fly_key", "Always", "Always"); CreateSlider(g3, "Fly Speed", "mv_flyspeed", 10, 200, 60); CreateToggle(g3, "Noclip", "mv_noclip", false); CreateKeybind(g3, "Noclip Key", "mv_noclip_key", "Always", "Always")
+    local g1 = CreateGroup(c1, "Misc"); CreateToggle(g1, "Spectator list", "misc_spect", false); CreateToggle(g1, "Anti Spectate", "misc_antispect", false); CreateToggle(g1, "Noclip", "misc_noclip", false); CreateKeybind(g1, "Noclip Key", "kb_noclip", "N", "Toggle"); CreateToggle(g1, "Anti AFK", "misc_afk", true); CreateToggle(g1, "Bhop", "misc_bhop", false); CreateSlider(g1, "Speed Per Jump", "bh_inc", 0, 10, 2); CreateSlider(g1, "Max Speed", "bh_max", 16, 100, 32); CreateToggle(g1, "No Jump Fatigue", "bh_fatigue", true)
+    local g3 = CreateGroup(c1, "Movement"); CreateToggle(g3, "Fullbright", "misc_fullbright", false); CreateToggle(g3, "Speed", "mv_speed", false); CreateKeybind(g3, "Speed Key", "mv_speed_key", "Always", "Always"); CreateSlider(g3, "Extra Speed", "mv_extra", 0, 50, 6); CreateToggle(g3, "Fly", "mv_fly", false); CreateKeybind(g3, "Fly Key", "mv_fly_key", "Always", "Always"); CreateSlider(g3, "Fly Speed", "mv_flyspeed", 10, 200, 60); CreateToggle(g3, "Noclip", "misc_noclip", false); CreateKeybind(g3, "Noclip Key", "kb_noclip", "N", "Toggle")
     local gP = CreateGroup(c2, "Player Mods"); CreateToggle(gP, "Bypass Anti-Cheat", "sec_bypass", false); CreateToggle(gP, "Invisible", "mod_invisible", false); CreateToggle(gP, "Immortal", "mod_immortal", false); CreateToggle(gP, "Anti Knockback", "mod_antikb", false); CreateToggle(gP, "Anti Stun / Ragdoll", "mod_antistun", false); CreateToggle(gP, "Infinite Jump", "mod_infjump", false)
     local g2 = CreateGroup(c2, "Camera"); CreateToggle(g2, "Third Person", "cam_third", false); CreateKeybind(g2, "Third Person Key", "cam_key", "V", "Toggle"); CreateSlider(g2, "ThirdPerson Distance", "cam_dist", 5, 50, 12)
 end)
@@ -3728,6 +3803,17 @@ local ensureIndexHook -- definido junto do silent; instala um unico hook de __in
 
 local BindState = {}
 local function inputDown(keyName) if keyName == "LMB" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) elseif keyName == "RMB" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) elseif keyName == "MMB" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3) end; local ok, kc = pcall(function() return Enum.KeyCode[keyName] end); if ok and kc then return UserInputService:IsKeyDown(kc) end; return false end
+
+EX.Defaults = EX.Defaults or {}
+for k,v in pairs(Prefs) do
+    if type(v)=='table' and v.Key~=nil and v.Mode~=nil then EX.Defaults[k]={Key=tostring(v.Key),Mode=tostring(v.Mode)}
+    else EX.Defaults[k]=v end
+end
+EX.Defaults.misc_noclip = false
+EX.Defaults.kb_noclip = {Key='N',Mode='Toggle'}
+EX.Defaults.wpn_auto = false
+EX.Defaults.wpn_killall = false
+
 local function pollBinds()
     local typing = UserInputService:GetFocusedTextBox() ~= nil
     for k, v in pairs(Prefs) do
@@ -4286,2031 +4372,300 @@ local function weaponScanJob(tool, char)
         end
     end
 end
-local function weaponPatchTick()
-    local W = GameConfig.Weapon; local char = LP.Character; local tool = char and char:FindFirstChildOfClass("Tool")
-    if tool and AutoW.actTool ~= tool then
-        AutoW.actTool = tool; AutoW.lastAct = nil
-        if AutoW.actConn then pcall(function() AutoW.actConn:Disconnect() end) end
-        AutoW.actConn = tool.Activated:Connect(function() local now = os.clock(); if AutoW.lastAct then AutoW.fireMs = (now - AutoW.lastAct) * 1000 end; AutoW.lastAct = now end)
-    end
-    -- 1) caminho explícito (GameConfig.Weapon preenchido pelo usuário)
-    if W.ToolModule and tool and type(Cap.require) == "function" then
-        local MAP = {NoRecoil = "wpn_recoil", NoSpread = "wpn_spread", InstantReload = "wpn_reload", InfiniteMagazine = "wpn_ammo", FireCooldown = "wpn_cd"}
-        for field, pref in pairs(MAP) do
-            local spec = W.Fields[field]; local wanted = get(pref, false)
-            if spec then
-                local mod = W.ToolModule(tool)
-                if mod then local ok, tbl = pcall(Cap.require, mod); if ok and type(tbl) == "table" then for _, key in ipairs(spec.keys) do if tbl[key] ~= nil then
-                    Patched[tbl] = Patched[tbl] or {}
-                    if wanted then if Patched[tbl][key] == nil then Patched[tbl][key] = {orig = tbl[key]} end; local val = spec.value; if type(val) == "function" then val = val(Prefs) end; tbl[key] = val
-                    elseif Patched[tbl][key] ~= nil then tbl[key] = Patched[tbl][key].orig; Patched[tbl][key] = nil end
-                end end end end
-            end
-        end
-    end
-    -- 2) descoberta automática por nome de campo (em thread separada: nunca varre no frame do Heartbeat)
-    local anyOn = false; for _, r in ipairs(WEAPON_RULES) do if get(r.pref, false) then anyOn = true end end
-    local maskNow = ""; for _, r in ipairs(WEAPON_RULES) do if get(r.pref, false) then maskNow = maskNow .. r.pref end end
-    local vmNow = ""; local cam0 = Workspace.CurrentCamera; if cam0 then for _, c in ipairs(cam0:GetChildren()) do if c:IsA("Model") then vmNow = vmNow .. c.Name end end end
-    local changed = AutoW.lastTool ~= (tool or false) or AutoW.lastMask ~= maskNow or AutoW.lastVM ~= vmNow or AutoW.force
-    if anyOn and not AutoW.busy and changed and os.clock() - AutoW.last > 3 then
-        AutoW.lastTool, AutoW.lastMask, AutoW.lastVM, AutoW.force = (tool or false), maskNow, vmNow, false
-        AutoW.busy = true
-        task.spawn(function()
-            local okc, errc = pcall(weaponScanJob, tool, char)
-            AutoW.last = os.clock(); AutoW.busy = false
-            if not okc and not AutoW.warned.job then AutoW.warned.job = true; warn("[Eclypse] varredura de armas: " .. tostring(errc)) end
-        end)
-    end
-    for i = #AutoW.list, 1, -1 do
-        local e = AutoW.list[i]; local on = get(e.rule.pref, false)
-        local ok = pcall(function() local want = on and e.rule.value(e.orig) or e.orig; if readRef(e) ~= want then writeRef(e, want) end end)
-        if on and ok and not e.logged then e.logged = true; AutoW.nlog = (AutoW.nlog or 0) + 1; if AutoW.nlog <= 15 then print("[Eclypse] " .. e.rule.label .. ": " .. e.path .. "  " .. tostring(e.orig) .. " -> " .. tostring(e.rule.value(e.orig)) .. "  (se nada mudar, troque de arma 1/2/3: o jogo pode copiar o valor ao equipar)") end end
-        if (not ok) or (not on) then table.remove(AutoW.list, i); local sn = AutoW.seen[e.ref]; if sn then sn[e.key] = nil end end
-    end
+-- ===== WEAPON ENGINE v43 (safe, throttled, no global freeze) =====
+local W = {
+    cache = setmetatable({}, {__mode="k"}),
+    mods = {}, -- [obj] = {prop=orig}
+    lastScan = 0,
+    lastApply = 0,
+    scanInterval = 1.0,
+    applyInterval = 0.15,
+    hooks = {nc=false, idx=false},
+    stats = {scanned=0, patched=0},
+    origRestore = setmetatable({}, {__mode="k"}),
+}
+
+local function wLog(msg)
+    pcall(function() if EX and EX.Log then EX.Log("info","weapon",msg) end end)
 end
 
-function EX.weaponStatus()
-    local parts = {}
-    for _, r in ipairs(WEAPON_RULES) do if get(r.pref, false) then parts[#parts + 1] = r.label .. ": " .. (AutoW.found[r.pref] and "field found" or "no field found") end end
-    if #parts == 0 then return "Weapon scan: idle (no weapon mod enabled)" end
-    return "Weapon scan " .. (AutoW.busy and "running" or "idle") .. " | scans: " .. AutoW.scans .. " | patched fields: " .. #AutoW.list .. "\n" .. table.concat(parts, " | ") .. "\nIntervalo medido entre disparos (Tool.Activated): " .. (AutoW.fireMs and string.format("%.0f ms", AutoW.fireMs) or "-")
-end
-function EX.weaponRescan() AutoW.force = true; AutoW.last = 0; AutoW.warned = {}; AutoW.dumped = false; AutoW.modDone = setmetatable({}, {__mode = "k"}); notify("Weapons", "rescan queued") end
-function EX.dumpWeapon() local ch = LP.Character; dumpWeaponCandidates(ch and ch:FindFirstChildOfClass("Tool")) end
-
-local ESP, BONES15, BONES6, EDGES = {}, {{"Head","UpperTorso"},{"UpperTorso","LowerTorso"},{"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},{"UpperTorso","RightUpperArm"},{"RightUpperArm","RightLowerArm"},{"LowerTorso","LeftUpperLeg"},{"LeftUpperLeg","LeftLowerLeg"},{"LowerTorso","RightUpperLeg"},{"RightUpperLeg","RightLowerLeg"}}, {{"Head","Torso"},{"Torso","Left Arm"},{"Torso","Right Arm"},{"Torso","Left Leg"},{"Torso","Right Leg"}}, {{1,2},{3,4},{5,6},{7,8},{1,3},{2,4},{5,7},{6,8},{1,5},{2,6},{3,7},{4,8}}
-function EX.countESP() local n = 0; for _ in pairs(ESP) do n = n + 1 end; return n end
-local function mk(e, cls, props) local i = new(cls, props, Overlay); e.All[#e.All + 1] = i; return i end
-local function lineAt(e, list, i) local l = list[i]; if not l then l = mk(e, "Frame", {AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, Visible = false}); list[i] = l end; return l end
-local function drawLine(l, a, b, thick, color, transp, z) local d = b - a; l.Size = UDim2.fromOffset(d.Magnitude, thick); l.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2); l.Rotation = math.deg(math.atan2(d.Y, d.X)); l.BackgroundColor3 = color; l.BackgroundTransparency = transp; l.ZIndex = z or 1; l.Visible = true end
-local function hideList(list, from) for i = from or 1, #list do list[i].Visible = false end end
-local function destroyESP(e) for _, i in ipairs(e.All) do pcall(function() i:Destroy() end) end end
-local function makeESP()
-    local e = {All = {}, Born = os.clock(), Box = {}, Bones = {}, Tr = {}, Pa = {}, Ghost = 1}
-    e.Outline = mk(e, "Frame", {BackgroundTransparency = 1, Visible = false}); e.OutStroke = new("UIStroke", {ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.new(0, 0, 0), Thickness = 3}, e.Outline); e.OutCorner = new("UICorner", {}, e.Outline)
-    e.Fill = mk(e, "Frame", {BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false}); e.Stroke = new("UIStroke", {ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Color = Theme.accent}, e.Fill); e.Corner = new("UICorner", {}, e.Fill)
-    e.HpBack = mk(e, "Frame", {BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Visible = false}); e.HpGhost = mk(e, "Frame", {BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Visible = false}); e.HpFill = mk(e, "Frame", {BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Visible = false})
-    e.HpText = mk(e, "TextLabel", {BackgroundTransparency = 1, Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.5, AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(30, 12), TextXAlignment = Enum.TextXAlignment.Right, Visible = false})
-    e.Name = mk(e, "TextLabel", {BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), Font = Enum.Font.GothamBold, TextStrokeTransparency = 0.5, AnchorPoint = Vector2.new(0.5, 1), Visible = false}); new("UICorner", {CornerRadius = UDim.new(0, 6)}, e.Name); new("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 1), PaddingBottom = UDim.new(0, 1)}, e.Name)
-    e.Info = mk(e, "TextLabel", {BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), Font = Enum.Font.Gotham, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.5, AnchorPoint = Vector2.new(0.5, 0), Visible = false})
-    e.HeadDot = mk(e, "Frame", {Size = UDim2.fromOffset(6, 6), AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, Visible = false}); new("UICorner", {CornerRadius = UDim.new(1, 0)}, e.HeadDot)
-    e.Highlight = mk(e, "Highlight", {FillTransparency = 0.6, Enabled = false}); return e
-end
-local function hideESP(e) e.Outline.Visible = false; e.Fill.Visible = false; e.HpBack.Visible = false; e.HpGhost.Visible = false; e.HpFill.Visible = false; e.HpText.Visible = false; e.Name.Visible = false; e.Info.Visible = false; e.HeadDot.Visible = false; hideList(e.Box); hideList(e.Bones); hideList(e.Tr); hideList(e.Pa) end
-local function espColor(ent) if get("esp_rainbow") then return Color3.fromHSV((os.clock() * 0.2) % 1, 0.8, 1) end; if get("esp_teamcolor") and ent.plr and ent.plr.Team then return ent.plr.TeamColor.Color end; return Color3.fromHSV(math.clamp(getNum("esp_hue", 99), 0, 100) / 100, 0.85, 1) end
-local function spawnDamage(amount, x, y, color) local l = new("TextLabel", {BackgroundTransparency = 1, Text = "-" .. tostring(amount), Font = Enum.Font.GothamBlack, TextSize = 16, TextColor3 = color, TextStrokeTransparency = 0.3, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(60, 18), Position = UDim2.fromOffset(x, y)}, Overlay); TweenService:Create(l, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = UDim2.fromOffset(x, y - 40), TextTransparency = 1, TextStrokeTransparency = 1}):Play(); Debris:AddItem(l, 0.9) end
-
-local function drawEntity(ent, e, cam, dt, now, dist, color, lite, maxD, vs, hlOK, espOK)
-    local hrp, hum = ent.hrp, ent.hum; local fadeMul = 1; if get("esp_fade") then fadeMul = fadeMul * math.clamp(1 - 0.65 * dist / math.max(maxD, 1), 0.25, 1) end; if get("esp_intro") then fadeMul = fadeMul * math.clamp((now - e.Born) / 0.35, 0, 1) end
-    local function tr(base) return 1 - (1 - base) * fadeMul end
-    if not espOK then hideESP(e); local tp, on = cam:WorldToViewportPoint(hrp.Position + Vector3.new(0, 3, 0)); if on then e.Name.Text = ent.name; e.Name.TextSize = getNum("esp_namesize", 14); e.Name.TextColor3 = color; e.Name.TextTransparency = tr(0); e.Name.BackgroundTransparency = 1; e.Name.Position = UDim2.fromOffset(tp.X, tp.Y - 3); e.Name.Visible = true end; return end
-    local sp, onScreen = cam:WorldToViewportPoint(hrp.Position); if not onScreen then hideESP(e); return end
-    local top = cam:WorldToViewportPoint(hrp.Position + Vector3.new(0, 3, 0)); local bot = cam:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3, 0))
-    local h = math.abs(top.Y - bot.Y); local w = h * 0.65; local cx, cy = sp.X, (top.Y + bot.Y) / 2; local sm = getNum("esp_smooth", 25)
-    if not e.cx or sm <= 0 then e.cx, e.cy, e.w, e.h = cx, cy, w, h else local a = math.clamp(1 - sm / 100, 0.05, 1); e.cx = e.cx + (cx - e.cx) * a; e.cy = e.cy + (cy - e.cy) * a; e.w = e.w + (w - e.w) * a; e.h = e.h + (h - e.h) * a end
-    local x0, y0, x1, y1 = e.cx - e.w / 2, e.cy - e.h / 2, e.cx + e.w / 2, e.cy + e.h / 2
-    local style = lite and "Full" or get("esp_style", "Corners"); local thick = getNum("esp_thick", 2); local fillA = getNum("esp_fill", 50) / 100
-    if get("esp_box") then
-        if style == "3D" then
-            e.Fill.Visible = false; e.Outline.Visible = false; local cf, pts, okAll = hrp.CFrame, {}, true
-            for i = 0, 7 do local off = Vector3.new((i % 2 == 0) and -2 or 2, (math.floor(i / 2) % 2 == 0) and -3 or 3, (math.floor(i / 4) % 2 == 0) and -1 or 1); local v = cam:WorldToViewportPoint(cf:PointToWorldSpace(off)); if v.Z <= 0 then okAll = false end; pts[i + 1] = Vector2.new(v.X, v.Y) end
-            if okAll then for i, ed in ipairs(EDGES) do drawLine(lineAt(e, e.Box, i), pts[ed[1]], pts[ed[2]], thick, color, tr(0), 2) end; hideList(e.Box, #EDGES + 1) else hideList(e.Box) end
-        elseif style == "Corners" then
-            e.Outline.Visible = false; e.Stroke.Enabled = false; e.Corner.CornerRadius = UDim.new(0, 0); e.Fill.Position = UDim2.fromOffset(x0, y0); e.Fill.Size = UDim2.fromOffset(e.w, e.h); e.Fill.BackgroundColor3 = color; e.Fill.BackgroundTransparency = tr(1 - fillA); e.Fill.Visible = fillA > 0
-            local len = math.min(e.w, e.h) * 0.28; local segs = {{x0,y0,x0+len,y0},{x0,y0,x0,y0+len},{x1-len,y0,x1,y0},{x1,y0,x1,y0+len},{x0,y1,x0+len,y1},{x0,y1-len,x0,y1},{x1-len,y1,x1,y1},{x1,y1-len,x1,y1}}; local n = 0
-            if get("esp_outline") then for i, s in ipairs(segs) do drawLine(lineAt(e, e.Box, i), Vector2.new(s[1], s[2]), Vector2.new(s[3], s[4]), thick + 2, Color3.new(0, 0, 0), tr(0.2), 1) end; n = 8 end
-            for i, s in ipairs(segs) do drawLine(lineAt(e, e.Box, n + i), Vector2.new(s[1], s[2]), Vector2.new(s[3], s[4]), thick, color, tr(0), 2) end; hideList(e.Box, n + 9)
-        else
-            hideList(e.Box); local r = (style == "Rounded") and getNum("esp_round", 6) or 0; e.Fill.Position = UDim2.fromOffset(x0, y0); e.Fill.Size = UDim2.fromOffset(e.w, e.h); e.Fill.BackgroundColor3 = color; e.Fill.BackgroundTransparency = tr(1 - fillA); e.Fill.Visible = true; e.Corner.CornerRadius = UDim.new(0, r); e.Stroke.Enabled = true; e.Stroke.Color = color; e.Stroke.Thickness = thick; e.Stroke.Transparency = tr(0)
-            if get("esp_outline") then e.Outline.Position = UDim2.fromOffset(x0, y0); e.Outline.Size = UDim2.fromOffset(e.w, e.h); e.OutCorner.CornerRadius = UDim.new(0, r); e.OutStroke.Thickness = thick + 2; e.OutStroke.Transparency = tr(0.2); e.Outline.Visible = true else e.Outline.Visible = false end
+local function isGunTool(tool)
+    if not tool or not tool:IsA("Tool") then return false end
+    local n = tool.Name:lower()
+    if n:find("gun") or n:find("rifle") or n:find("pistol") or n:find("shotgun") or n:find("smg") or n:find("ak") or n:find("m4") or n:find("revolver") or n:find("sniper") or n:find("blaster") then return true end
+    for _,d in ipairs(tool:GetDescendants()) do
+        local cn = d.ClassName
+        if cn == "RemoteEvent" or cn == "RemoteFunction" then
+            local dn = d.Name:lower()
+            if dn:find("shoot") or dn:find("fire") or dn:find("bullet") or dn:find("hit") or dn:find("damage") then return true end
         end
-    else e.Fill.Visible = false; e.Outline.Visible = false; hideList(e.Box) end
-    local frac = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-    if get("esp_health") then
-        local bw = getNum("esp_hpwidth", 4); local bx = x0 - bw - 3; e.HpBack.Position = UDim2.fromOffset(bx, y0); e.HpBack.Size = UDim2.fromOffset(bw, e.h); e.HpBack.Visible = true; e.HpFill.Position = UDim2.fromOffset(bx, y1); e.HpFill.Size = UDim2.fromOffset(bw, e.h * frac); e.HpFill.BackgroundColor3 = Color3.fromRGB(255, 50, 50):Lerp(Color3.fromRGB(80, 255, 80), frac); e.HpFill.BackgroundTransparency = tr(0); e.HpFill.Visible = true
-        if get("esp_ghost") and not lite then if e.Ghost > frac then e.Ghost = math.max(frac, e.Ghost - dt * 0.5) else e.Ghost = frac end; e.HpGhost.Position = UDim2.fromOffset(bx, y1); e.HpGhost.Size = UDim2.fromOffset(bw, e.h * e.Ghost); e.HpGhost.BackgroundTransparency = tr(0.4); e.HpGhost.Visible = true else e.Ghost = frac; e.HpGhost.Visible = false end
-        if get("esp_hpval") and not lite then e.HpText.Text = tostring(math.floor(hum.Health + 0.5)); e.HpText.Position = UDim2.fromOffset(bx - 2, y1 - e.h * frac); e.HpText.Visible = true else e.HpText.Visible = false end
-    else e.HpBack.Visible = false; e.HpGhost.Visible = false; e.HpFill.Visible = false; e.HpText.Visible = false end
-    if e.LastHp and hum.Health < e.LastHp - 0.5 and get("esp_dmgnum") and not lite then spawnDamage(math.floor(e.LastHp - hum.Health + 0.5), e.cx, y0, color) end; e.LastHp = hum.Health
-    local nameSize = getNum("esp_namesize", 14)
-    if get("esp_name") or (get("hl_name") and hlOK) then e.Name.Text = ent.name; e.Name.TextSize = nameSize; e.Name.TextColor3 = color; e.Name.TextTransparency = tr(0); e.Name.TextStrokeTransparency = tr(0.5); e.Name.BackgroundColor3 = Color3.new(0, 0, 0); e.Name.BackgroundTransparency = (get("esp_pill") and not lite) and tr(0.5) or 1; e.Name.Position = UDim2.fromOffset(e.cx, y0 - 3); e.Name.Visible = true else e.Name.Visible = false end
-    local parts = {}; if get("esp_distance") and not lite then parts[#parts + 1] = tostring(math.floor(dist * 0.28 + 0.5)) .. "m" end; if get("esp_wpn") then local t = ent.char:FindFirstChildOfClass("Tool"); if t then parts[#parts + 1] = t.Name end end
-    if #parts > 0 then e.Info.Text = table.concat(parts, "  "); e.Info.TextSize = math.max(9, nameSize - 3); e.Info.TextTransparency = tr(0); e.Info.Position = UDim2.fromOffset(e.cx, y1 + 2); e.Info.Visible = true else e.Info.Visible = false end
-    if lite then e.HeadDot.Visible = false; hideList(e.Bones); hideList(e.Tr); hideList(e.Pa); return end
-    local headPart = ent.char:FindFirstChild("Head")
-    if get("esp_head") and headPart then local v, on = cam:WorldToViewportPoint(headPart.Position); e.HeadDot.Visible = on; if on then e.HeadDot.Position = UDim2.fromOffset(v.X, v.Y); e.HeadDot.BackgroundColor3 = color; e.HeadDot.BackgroundTransparency = tr(0) end else e.HeadDot.Visible = false end
-    if get("esp_skel") then local bones = ent.char:FindFirstChild("UpperTorso") and BONES15 or BONES6; for i, pair in ipairs(bones) do local a, b = ent.char:FindFirstChild(pair[1]), ent.char:FindFirstChild(pair[2]); local l = lineAt(e, e.Bones, i); if a and b then local va, oa = cam:WorldToViewportPoint(a.Position); local vb, ob = cam:WorldToViewportPoint(b.Position); if oa and ob then drawLine(l, Vector2.new(va.X, va.Y), Vector2.new(vb.X, vb.Y), 1, color, tr(0), 2) else l.Visible = false end else l.Visible = false end end; hideList(e.Bones, #bones + 1) else hideList(e.Bones) end
-    if get("esp_tracers") then local o = get("esp_torigin", "Bottom"); local origin; if o == "Center" then origin = Vector2.new(vs.X / 2, vs.Y / 2) elseif o == "Top" then origin = Vector2.new(vs.X / 2, 0) elseif o == "Mouse" then local m = UserInputService:GetMouseLocation(); origin = Vector2.new(m.X, m.Y) else origin = Vector2.new(vs.X / 2, vs.Y) end; drawLine(lineAt(e, e.Tr, 1), origin, Vector2.new(e.cx, y1), 1, color, tr(0.3), 1) else hideList(e.Tr) end
-    if get("esp_path") then local vel = velocityOf(ent.char, 100); local fut = hrp.Position + vel * (getNum("esp_ptime", 50) / 10); local v, on = cam:WorldToViewportPoint(fut); if on then drawLine(lineAt(e, e.Pa, 1), Vector2.new(sp.X, sp.Y), Vector2.new(v.X, v.Y), 1, color, tr(0.2), 1) else hideList(e.Pa) end else hideList(e.Pa) end
-end
-
-EX.espAcc = 0
-local function renderESP(cam, dt)
-    EX.espAcc = EX.espAcc + dt; if EX.espAcc < 1 / math.max(getNum("set_espfps", 60), 10) then return end; dt = EX.espAcc; EX.espAcc = 0
-    local any = get("esp_on", true) and (get("esp_box") or get("esp_name") or get("esp_skel") or get("esp_wpn") or get("esp_health") or get("esp_distance") or get("esp_head") or get("esp_tracers") or get("esp_path")); local anyHL = get("hl_on")
-    if not any and not anyHL then for k, e in pairs(ESP) do destroyESP(e); ESP[k] = nil end; return end; if get("esp_npc") then initNPCs() end
-    local now, vs = os.clock(), cam.ViewportSize; local maxD, lite = getNum("esp_dist", 1000), get("esp_render", "Full") == "Lite"; local seen = {}
-    for _, ent in ipairs(entities()) do
-        if (not ent.npc) or get("esp_npc") then
-            local espOK = any and ((not ent.plr) or (not get("esp_team")) or ent.enemy); local hlOK = anyHL and ((not ent.plr) or (not get("hl_team")) or ent.enemy); local dist = (ent.hrp.Position - cam.CFrame.Position).Magnitude
-            if (espOK or hlOK) and dist <= maxD then
-                seen[ent.char] = true; local e = ESP[ent.char]; if not e then e = makeESP(); ESP[ent.char] = e end; local color = espColor(ent)
-                if hlOK then local hc = get("hl_color") and color or Theme.accent; e.Highlight.Adornee = ent.char; e.Highlight.FillColor = hc; e.Highlight.OutlineColor = hc; e.Highlight.Enabled = true else e.Highlight.Enabled = false end
-                if espOK or (hlOK and get("hl_name")) then drawEntity(ent, e, cam, dt, now, dist, color, lite, maxD, vs, hlOK, espOK) else hideESP(e) end
-            end
-        end
-    end
-    for k, e in pairs(ESP) do if not seen[k] then destroyESP(e); ESP[k] = nil end end
-end
-
-local function spawnBulletTracer()
-    local cam = Workspace.CurrentCamera; if not cam then return end; local cf = cam.CFrame; local origin = cf.Position + cf.RightVector * 0.6 - cf.UpVector * 0.5 + cf.LookVector * 1.5; setFilter(nil)
-    local res = Workspace:Raycast(cf.Position, cf.LookVector * 1000, RayP); local hit = res and res.Position or (cf.Position + cf.LookVector * 1000); local len = (hit - origin).Magnitude; if len < 1 then return end
-    local life = getNum("trc_life", 5) * 0.2; local p = Instance.new("Part"); p.Anchored = true; p.CanCollide = false; p.CanQuery = false; p.CanTouch = false; p.Material = Enum.Material.Neon; p.Color = Theme.accent; p.Transparency = 0.15; p.Size = Vector3.new(getNum("trc_width", 2) * 0.03, getNum("trc_width", 2) * 0.03, len); p.CFrame = CFrame.lookAt(origin, hit) * CFrame.new(0, 0, -len / 2); p.Parent = cam; TweenService:Create(p, TweenInfo.new(life), {Transparency = 1}):Play(); Debris:AddItem(p, life + 0.1)
-end
-
-local Hud = {}
-do
-    Hud.mark = new("Frame", {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.1, Visible = false}, Overlay); corner(Hud.mark, 6); outline(Hud.mark, 1, Theme.stroke); new("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, Hud.mark); Hud.markText = label(Hud.mark, {Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, Text = "", TextSize = 12, Font = Enum.Font.GothamBold})
-    Hud.list = new("Frame", {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 38), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1, Visible = false}, Overlay); new("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right}, Hud.list); Hud.lines = {}
-    Hud.spec = new("TextLabel", {AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.4, 0), Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, BackgroundColor3 = Theme.bg, BackgroundTransparency = 0.15, Text = "", TextSize = 12, Font = Enum.Font.GothamBold, TextColor3 = Theme.text, TextXAlignment = Enum.TextXAlignment.Left, Visible = false}, Overlay); corner(Hud.spec, 6); new("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4)}, Hud.spec)
-    Hud.toasts = new("Frame", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -14), Size = UDim2.fromOffset(280, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, Overlay); new("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Bottom}, Hud.toasts); Hud.toastN = 0
-    Hud.island = new("Frame", {AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(150, 28), BackgroundColor3 = Color3.new(0, 0, 0), Visible = false}, Overlay); corner(Hud.island, 14); Hud.islandText = label(Hud.island, {Size = UDim2.fromScale(1, 1), Text = "Eclypse", TextSize = 12, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Center}); Hud.islandBusy = 0
-    Hud.mobile = new("TextButton", {AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = Theme.panel, Text = "D", Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = Theme.accent, AutoButtonColor = false, Visible = false}, Overlay); corner(Hud.mobile, 22); outline(Hud.mobile, 2, Theme.accent); Hud.mobile.MouseButton1Click:Connect(function() if EX.tglMoved then return end; GUI.Enabled = not GUI.Enabled end)
-    Hud.amb = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.accent, BorderSizePixel = 0, ZIndex = 0, Visible = false}, Overlay); Hud.ambGrad = new("UIGradient", {Rotation = 90}, Hud.amb)
-end
-function EX.toast(title, sub)
-    Hud.toastN = Hud.toastN + 1
-    local W, H, life = 280, 54, 3
-    local wrap = new("Frame", {Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, LayoutOrder = Hud.toastN}, Hud.toasts)
-    local f = new("Frame", {Size = UDim2.fromOffset(W, H), Position = UDim2.fromOffset(W + 40, 0), BackgroundColor3 = Theme.panel, BackgroundTransparency = 0.05, ClipsDescendants = true}, wrap)
-    corner(f, 10); outline(f, 1, Theme.accent)
-    new("Frame", {Size = UDim2.fromOffset(3, H - 18), Position = UDim2.fromOffset(8, 9), BackgroundColor3 = Theme.accent, BorderSizePixel = 0}, f)
-    label(f, {Size = UDim2.new(1, -60, 0, 18), Position = UDim2.fromOffset(20, 8), Text = tostring(title), TextSize = 13, Font = Enum.Font.GothamBold})
-    label(f, {Size = UDim2.new(1, -60, 0, 16), Position = UDim2.fromOffset(20, 27), Text = tostring(sub or ""), TextSize = 11, TextColor3 = Theme.sub, TextTruncate = Enum.TextTruncate.AtEnd})
-    local x = new("TextButton", {Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -30, 0, 6), BackgroundTransparency = 1, Text = "x", Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = Theme.sub, AutoButtonColor = false}, f)
-    local bar = new("Frame", {Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = Theme.accent, BorderSizePixel = 0}, f)
-    TweenService:Create(f, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Position = UDim2.fromOffset(0, 0)}):Play()
-    TweenService:Create(bar, TweenInfo.new(life, Enum.EasingStyle.Linear), {Size = UDim2.new(0, 0, 0, 2)}):Play()
-    local gone = false
-    local function dismiss()
-        if gone then return end; gone = true
-        local t1 = TweenService:Create(f, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {Position = UDim2.fromOffset(W + 40, 0)})
-        t1:Play()
-        t1.Completed:Connect(function()
-            local t2 = TweenService:Create(wrap, TweenInfo.new(0.15), {Size = UDim2.fromOffset(W, 0)})
-            t2:Play(); t2.Completed:Connect(function() wrap:Destroy() end)
-        end)
-    end
-    x.MouseButton1Click:Connect(dismiss)
-    x.MouseEnter:Connect(function() x.TextColor3 = Theme.accent end)
-    x.MouseLeave:Connect(function() x.TextColor3 = Theme.sub end)
-    task.delay(life, dismiss)
-end
-notify = function(title, sub)
-    pcall(EX.Log, "info", tostring(title), tostring(sub))
-    if get("info_notif", true) == false then return end
-    if get("set_island") then
-        local text = title .. (sub and (": " .. sub) or ""); Hud.islandText.Text = text; local w = TextService:GetTextSize(text, 12, Enum.Font.GothamBold, Vector2.new(600, 30)).X + 30; tween(Hud.island, {Size = UDim2.fromOffset(math.max(w, 150), 28)}); Hud.islandBusy = os.clock() + 2; Hud.lastIsl = nil
-    else
-        EX.toast(title, sub)
-    end
-end
-
-local Features = {}
-local function updateHud(fps)
-    Hud.mark.Visible = get("set_watermark", true) and true or false; if Hud.mark.Visible then local mt = string.format("Eclypse  |  %d fps  |  %d players  |  %s", math.floor(fps + 0.5), #Players:GetPlayers(), os.date("%H:%M")); if Hud.lastMark ~= mt then Hud.lastMark = mt; Hud.markText.Text = mt end end
-    local showList = get("set_qaccess") and true or false; Hud.list.Visible = showList
-    if showList then
-        local n = 0; for _, ft in ipairs(Features) do if ft.on() then n = n + 1; local l = Hud.lines[n]; if not l then l = label(Hud.list, {Size = UDim2.fromOffset(0, 14), AutomaticSize = Enum.AutomaticSize.X, Text = "", TextSize = 11, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Right, LayoutOrder = n}); Hud.lines[n] = l end; local txt = ft.name; if ft.bind and Prefs[ft.bind] then local b = Prefs[ft.bind]; if b.Mode ~= "Always" then txt = txt .. "  [" .. tostring(b.Key) .. "]" end; if bindActive(ft.bind) then txt = txt .. "  ENABLED" end end; l.Text = txt; l.LayoutOrder = n; l.Visible = true end end; for i = n + 1, #Hud.lines do Hud.lines[i].Visible = false end
-    end
-    Hud.island.Visible = get("set_island") and true or false; if Hud.island.Visible and os.clock() > Hud.islandBusy then local n = 0; for _, ft in ipairs(Features) do if ft.on() then n = n + 1 end end; if Hud.lastIsl ~= n then Hud.lastIsl = n; Hud.islandText.Text = "Eclypse  |  " .. tostring(n) .. " active"; tween(Hud.island, {Size = UDim2.fromOffset(150, 28)}) end end
-    Hud.mobile.Visible = get("set_mobile") and true or false; local op = getNum("set_opacity", 50) / 100; local t = 1 - op * 0.45; if Hud.lastT ~= t then Hud.lastT = t; Hud.ambGrad.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, t), NumberSequenceKeypoint.new(0.3, 1), NumberSequenceKeypoint.new(0.7, 1), NumberSequenceKeypoint.new(1, t)}) end; Hud.amb.Visible = (get("set_ambience", false) and ((not get("set_showonly")) or GUI.Enabled)) and true or false
-end
-do
-    local function esp_any() return get("esp_on", true) and (get("esp_box") or get("esp_name") or get("esp_skel") or get("esp_wpn") or get("esp_health") or get("esp_distance") or get("esp_head") or get("esp_tracers") or get("esp_path")) end
-    local function f(name, fn, bind) Features[#Features + 1] = {name = name, on = fn, bind = bind} end
-    f("Aimbot", function() return get("aim_on") end, "aim_key"); f("Silent Aim", function() return get("sil_on") end, "sil_key"); f("Triggerbot", function() return get("trg_on") end, "trg_key"); f("Ragebot", function() return get("rage_on") end, "rage_key"); f("Kill All", function() return get("ra_kill") end, "ra_kill_key"); f("Speed", function() return get("mv_speed") end, "mv_speed_key"); f("Fly", function() return get("mv_fly") end, "mv_fly_key"); f("Third Person", function() return get("cam_third") end, "cam_key"); f("Bhop", function() return get("misc_bhop") end); f("ESP", esp_any); f("Anti AFK", function() return get("misc_afk") end); f("No Recoil", function() return get("wpn_recoil") end); f("Instant Reload", function() return get("wpn_reload") end); f("Infinite Magazine", function() return get("wpn_ammo") end); f("Custom Fire Cooldown", function() return get("wpn_cd") end)
-end
-
-local currentSpectators
-local HB = {slow = 0, mid = 0, hud = 0, boost = 0, lastHop = 0, tp = false, respawn = 0, bv = nil, paused = false, jump = setmetatable({}, {__mode = "k"}), vim = nil}
-local fpsAvg = 60
-local function stopFly() if HB.bv then pcall(function() HB.bv:Destroy() end); HB.bv = nil end end
-local MODS = {inv = false, t = 0}
-local function playerMods(char, hum, hrp)
-    if not (char and hum and hrp) then return end
-    -- Invisible (local): esconde o seu personagem na sua propria camera
-    local inv = get("mod_invisible", false)
-    if inv ~= MODS.inv or (inv and os.clock() - MODS.t > 0.25) then
-        MODS.inv = inv; MODS.t = os.clock()
-        for _, d in ipairs(char:GetDescendants()) do
-            if d:IsA("BasePart") then pcall(function() d.LocalTransparencyModifier = inv and 1 or 0 end) end
-        end
-    end
-    if hum.Health <= 0 then return end
-    -- Immortal (client): repoe a vida no maximo localmente
-    if get("mod_immortal", false) and hum.Health < hum.MaxHealth then hum.Health = hum.MaxHealth end
-    -- Anti stun / ragdoll: sai de ragdoll, queda ou plataforma
-    if get("mod_antistun", false) then
-        local st = hum:GetState()
-        if st == Enum.HumanoidStateType.Ragdoll or st == Enum.HumanoidStateType.FallingDown or st == Enum.HumanoidStateType.PlatformStanding then
-            hum:ChangeState(Enum.HumanoidStateType.GettingUp)
-        end
-        hum.PlatformStand = false
-    end
-    -- Anti knockback: cancela impulso horizontal brusco quando nao esta andando
-    if get("mod_antikb", false) and not get("mv_fly", false) then
-        local v = hrp.AssemblyLinearVelocity
-        local flat = Vector3.new(v.X, 0, v.Z)
-        if flat.Magnitude > hum.WalkSpeed + 25 and hum.MoveDirection.Magnitude < 0.1 then
-            hrp.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
-        end
-    end
-end
-local function onHeartbeat(dt)
-    local char = LP.Character; local hum = char and char:FindFirstChildOfClass("Humanoid"); local hrp = char and char:FindFirstChild("HumanoidRootPart"); local cam = Workspace.CurrentCamera
-    pcall(playerMods, char, hum, hrp)
-    HB.slow = HB.slow + dt; HB.mid = HB.mid + dt; HB.hud = HB.hud + dt
-    if get("ply_respawn") and (not hum or hum.Health <= 0) and os.clock() - HB.respawn > 0.3 then HB.respawn = os.clock(); pcall(function() HB.vim = HB.vim or game:GetService("VirtualInputManager"); HB.vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game); task.delay(0.05, function() pcall(function() HB.vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end) end) end) end
-    if hum and hrp and hum.Health > 0 and cam then
-        local b = HB.jump[hum]; if not b then b = {jp = hum.JumpPower, jh = hum.JumpHeight}; HB.jump[hum] = b end; local typing = UserInputService:GetFocusedTextBox() ~= nil
-        if not HB.paused then
-            if get("bh_fatigue") then if hum.UseJumpPower then if hum.JumpPower < b.jp then hum.JumpPower = b.jp end elseif hum.JumpHeight < b.jh then hum.JumpHeight = b.jh end end
-            if get("mv_speed") and bindActive("mv_speed_key") and hum.MoveDirection.Magnitude > 0.1 then hrp.CFrame = hrp.CFrame + hum.MoveDirection * getNum("mv_extra", 6) * dt end
-            if get("misc_bhop") and (not typing) and UserInputService:IsKeyDown(Enum.KeyCode.Space) then if hum.FloorMaterial ~= Enum.Material.Air and os.clock() - HB.lastHop > 0.15 then HB.lastHop = os.clock(); hum.Jump = true; hum:ChangeState(Enum.HumanoidStateType.Jumping); HB.boost = math.min(HB.boost + getNum("bh_inc", 2), math.max(getNum("bh_max", 32) - hum.WalkSpeed, 0)) end; if hum.MoveDirection.Magnitude > 0.1 then hrp.CFrame = hrp.CFrame + hum.MoveDirection * HB.boost * dt end else HB.boost = 0 end
-            if get("mv_fly") and bindActive("mv_fly_key") then
-                if not HB.bv or HB.bv.Parent ~= hrp then stopFly(); local bv = Instance.new("BodyVelocity"); bv.Name = "DrxFly"; bv.MaxForce = Vector3.new(1e9, 1e9, 1e9); bv.Velocity = Vector3.new(0, 0, 0); bv.Parent = hrp; HB.bv = bv end
-                local dir = Vector3.new(0, 0, 0); if not typing then local U, cf = UserInputService, cam.CFrame; if U:IsKeyDown(Enum.KeyCode.W) then dir = dir + cf.LookVector end; if U:IsKeyDown(Enum.KeyCode.S) then dir = dir - cf.LookVector end; if U:IsKeyDown(Enum.KeyCode.D) then dir = dir + cf.RightVector end; if U:IsKeyDown(Enum.KeyCode.A) then dir = dir - cf.RightVector end; if U:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end; if U:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end end
-                HB.bv.Velocity = (dir.Magnitude > 0) and dir.Unit * getNum("mv_flyspeed", 60) or Vector3.new(0, 0, 0)
-            else stopFly() end
-        else stopFly() end
-    else stopFly() end
-    if HB.mid >= 0.1 then HB.mid = 0; local active = get("cam_third") and bindActive("cam_key"); if active then local d = getNum("cam_dist", 12); LP.CameraMode = Enum.CameraMode.Classic; LP.CameraMaxZoomDistance = d; LP.CameraMinZoomDistance = d; HB.tp = true elseif HB.tp then HB.tp = false; LP.CameraMaxZoomDistance = 128; LP.CameraMinZoomDistance = 0.5 end end
-    if HB.slow >= 0.5 then HB.slow = 0; EX.timed("weaponPatchTick", weaponPatchTick); local want = get("misc_spect") or get("misc_antispect"); if want and os.clock() - (HB.specAt or 0) > 1.5 then HB.specAt = os.clock(); HB.specs = currentSpectators() end; local specs = want and (HB.specs or {}) or {}; if get("misc_spect") and #specs > 0 then Hud.spec.Text = "Spectators\n" .. table.concat(specs, "\n"); Hud.spec.Visible = true else Hud.spec.Visible = false end; local pause = get("misc_antispect") and #specs > 0; if pause ~= HB.paused then HB.paused = pause; notify("Anti Spectate", pause and "features paused" or "features resumed") end end
-    if HB.hud >= 0.2 then HB.hud = 0; EX.timed("updateHud", updateHud, fpsAvg) end
-end
-
-EX.noclipOrig = setmetatable({}, {__mode = "k"})
-function EX.noclipRestore()
-    for part in pairs(EX.noclipOrig) do if part.Parent then pcall(function() part.CanCollide = true end) end; EX.noclipOrig[part] = nil end
-end
-Conns[#Conns + 1] = RunService.Stepped:Connect(function()
-    local char = LP.Character
-    if get("mv_noclip") and bindActive("mv_noclip_key") and char and not HB.paused then
-        for _, p in ipairs(char:GetChildren()) do
-            if p:IsA("BasePart") and p.CanCollide then EX.noclipOrig[p] = true; p.CanCollide = false end
-        end
-        EX.noclipOn = true
-    elseif EX.noclipOn then EX.noclipOn = false; EX.noclipRestore() end
-end)
-
-local function makeCircle() local f = new("Frame", {Size = UDim2.fromOffset(100, 100), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false}, Overlay); new("UICorner", {CornerRadius = UDim.new(1, 0)}, f); new("UIStroke", {Thickness = 1, Color = Theme.accent}, f); return f end
-local fovCircle, aimCircle = makeCircle(), makeCircle()
-local silMark = new("Frame", {Size = UDim2.fromOffset(10, 10), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Theme.accent, Visible = false}, Overlay); corner(silMark, 5)
-local function updateCircles(cam) local vs = cam.ViewportSize; local c = UDim2.fromOffset(vs.X / 2, vs.Y / 2); local show = get("sil_fovcircle"); local sOn = show and get("sil_on") and not get("sil_any"); fovCircle.Visible = sOn and true or false; if sOn then local d = getNum("sil_fov", 120) * 2; fovCircle.Position = c; fovCircle.Size = UDim2.fromOffset(d, d) end; local aOn = show and get("aim_on"); aimCircle.Visible = aOn and true or false; if aOn then local d = getNum("aim_radius", 120) * 2; aimCircle.Position = c; aimCircle.Size = UDim2.fromOffset(d, d) end; if get("sil_show") and Silent.target then local v, on = cam:WorldToViewportPoint(Silent.target.pos); silMark.Visible = on; if on then silMark.Position = UDim2.fromOffset(v.X, v.Y) end else silMark.Visible = false end end
-
-currentSpectators = function() local probe, out = GameConfig.SpectateProbe or function(plr) local function refs(v) return v == LP or v == LP.Character or v == LP.Name or v == LP.DisplayName or v == LP.UserId end; for k, v in pairs(plr:GetAttributes()) do if tostring(k):lower():find("spect") and refs(v) then return true end end; for _, d in ipairs(plr:GetDescendants()) do if (d:IsA("ObjectValue") or d:IsA("StringValue") or d:IsA("IntValue")) and d.Name:lower():find("spect") and refs(d.Value) then return true end end; return false end, {}; for _, plr in ipairs(Players:GetPlayers()) do if plr ~= LP then local ok, r = pcall(probe, plr); if ok and r then out[#out + 1] = plr.Name end end end; return out end
-
--- ===== V30: configs, botao flutuante, hitbox, reach, bots, safety =====
-do
-    local HttpService = game:GetService("HttpService")
-    local function safe(name, fn, ...)
-        local ok, err = pcall(fn, ...)
-        if not ok and not Warned[name] then Warned[name] = true; warn("[Eclypse] " .. name .. ": " .. tostring(err)) end
-    end
-    EX.Defaults = {}
-    for k, v in pairs(Prefs) do EX.Defaults[k] = (type(v) == "table") and {Key = v.Key, Mode = v.Mode} or v end
-
-    -- ---------- configs ----------
-    local CFG_DIR = "Eclypse/configs"
-    local hasFS = type(writefile) == "function" and type(readfile) == "function" and type(listfiles) == "function" and type(isfolder) == "function" and type(makefolder) == "function"
-    local MemCfg = shared.EclypseCfgMem or {}; shared.EclypseCfgMem = MemCfg
-    local MODES = {Always = true, Hold = true, Toggle = true}
-    local function cfgClean(n) local s = tostring(n or ""):gsub("[^%w%-%_ ]", ""); s = s:gsub("^%s+", ""):gsub("%s+$", ""); return s end
-    local function cfgSnapshot()
-        local out = {}
-        for k, v in pairs(Prefs) do
-            if type(k) == "string" and k:sub(1, 4) ~= "cfg_" then
-                local t = type(v)
-                if t == "boolean" or t == "number" or t == "string" then out[k] = v
-                elseif t == "table" and v.Key ~= nil then out[k] = {Key = tostring(v.Key), Mode = tostring(v.Mode)} end
-            end
-        end
-        return out
-    end
-    local function cfgApply(tbl)
-        local n = 0
-        for k, v in pairs(tbl) do
-            local cur = Prefs[k]
-            if type(k) == "string" and k:sub(1, 4) ~= "cfg_" and cur ~= nil and type(v) == type(cur) then
-                if type(v) == "table" then
-                    if type(v.Key) == "string" and MODES[v.Mode] then Prefs[k] = {Key = v.Key, Mode = v.Mode}; n = n + 1 end
-                elseif type(v) == "number" then
-                    if v == v then Prefs[k] = v; n = n + 1 end
-                else Prefs[k] = v; n = n + 1 end
-            end
-        end
-        for _, fn in pairs(EX.Refresh) do pcall(fn) end
-        pcall(EX.applyBackground); pcall(EX.applyAccent); pcall(EX.styleToggle); pcall(EX.applyTheme, true); pcall(EX.applyLanguage); pcall(EX.applyScale)
-        return n
-    end
-    local function cfgNames()
-        local names = {}
-        if hasFS then
-            pcall(function() if not isfolder("Eclypse") then makefolder("Eclypse") end; if not isfolder(CFG_DIR) then makefolder(CFG_DIR) end end)
-            local ok, files = pcall(listfiles, CFG_DIR)
-            if ok and type(files) == "table" then for _, f in ipairs(files) do local n = tostring(f):match("([^/\\]+)%.json$"); if n then names[#names + 1] = n end end end
-        else for n in pairs(MemCfg) do names[#names + 1] = n end end
-        table.sort(names); return names
-    end
-    function EX.cfgRefresh() if EX.cfgPick then EX.cfgPick.setOptions(cfgNames()) end end
-    function EX.cfgSave()
-        local name = cfgClean(get("cfg_name", "")); if name == "" then name = cfgClean(get("cfg_pick", "")) end
-        if name == "" then notify("Config", "type a name first"); return end
-        local json = HttpService:JSONEncode(cfgSnapshot())
-        if hasFS then
-            local ok = pcall(function() if not isfolder("Eclypse") then makefolder("Eclypse") end; if not isfolder(CFG_DIR) then makefolder(CFG_DIR) end; writefile(CFG_DIR .. "/" .. name .. ".json", json) end)
-            if not ok then notify("Config", "could not write file"); return end
-        else MemCfg[name] = json end
-        EX.cfgRefresh(); Prefs.cfg_pick = name; if EX.Refresh.cfg_pick then EX.Refresh.cfg_pick() end
-        notify("Config", "saved: " .. name)
-        pcall(EX.verSave, "auto-on-save")
-    end
-    function EX.cfgLoad()
-        local name = cfgClean(get("cfg_pick", "")); if name == "" then notify("Config", "pick a config first"); return end
-        local json
-        if hasFS then local ok, res = pcall(readfile, CFG_DIR .. "/" .. name .. ".json"); if ok then json = res end else json = MemCfg[name] end
-        if not json then notify("Config", "not found"); return end
-        local ok, tbl = pcall(function() return HttpService:JSONDecode(json) end)
-        if not ok or type(tbl) ~= "table" then notify("Config", "invalid file"); return end
-        notify("Config", "loaded " .. name .. " (" .. tostring(cfgApply(tbl)) .. " options)")
-    end
-    function EX.cfgDelete()
-        local name = cfgClean(get("cfg_pick", "")); if name == "" then notify("Config", "pick a config first"); return end
-        if hasFS then pcall(function() delfile(CFG_DIR .. "/" .. name .. ".json") end) else MemCfg[name] = nil end
-        Prefs.cfg_pick = ""; EX.cfgRefresh(); if EX.Refresh.cfg_pick then EX.Refresh.cfg_pick() end
-        notify("Config", "deleted: " .. name)
-    end
-    function EX.cfgExport()
-        local json = HttpService:JSONEncode(cfgSnapshot())
-        local ok = pcall(function() setclipboard(json) end)
-        if ok then notify("Config", "copied to clipboard") else Prefs.cfg_code = json; if EX.Refresh.cfg_code then EX.Refresh.cfg_code() end; notify("Config", "code placed in Import Code box") end
-    end
-    function EX.cfgImport()
-        local code = tostring(get("cfg_code", "")); if code == "" then notify("Config", "paste a code first"); return end
-        local ok, tbl = pcall(function() return HttpService:JSONDecode(code) end)
-        if not ok or type(tbl) ~= "table" then notify("Config", "invalid code"); return end
-        notify("Config", "imported (" .. tostring(cfgApply(tbl)) .. " options)")
-    end
-    function EX.resetAll()
-        for k, v in pairs(EX.Defaults) do if type(v) == "table" then Prefs[k] = {Key = v.Key, Mode = v.Mode} else Prefs[k] = v end end
-        for _, fn in pairs(EX.Refresh) do pcall(fn) end
-        pcall(EX.applyBackground); pcall(EX.applyAccent); pcall(EX.styleToggle); pcall(EX.applyTheme, true); pcall(EX.applyLanguage); pcall(EX.applyScale)
-        notify("Settings", "reset to defaults")
-    end
-    function EX.copyInvite() local B = EX.Brand; local ok = pcall(function() setclipboard(B.invite) end); notify("Discord", ok and "invite copied" or B.invite) end
-    local AUTO_FILE = "Eclypse/autoload.txt"
-    function EX.autoloadRead()
-        if not hasFS or type(isfile) ~= "function" then return nil end
-        local ok, s = pcall(function() if isfile(AUTO_FILE) then return readfile(AUTO_FILE) end end)
-        if ok and type(s) == "string" and s ~= "" then return cfgClean(s) end
-    end
-    function EX.autoloadShow() if EX.autoloadLabel then EX.autoloadLabel.Text = "Autoload: " .. (EX.autoloadRead() or "None") end end
-    function EX.autoloadSet()
-        local name = cfgClean(get("cfg_pick", "")); if name == "" then notify("Autoload", "pick a config first"); return end
-        if not hasFS then notify("Autoload", "needs file support in the executor"); return end
-        local ok = pcall(function() if not isfolder("Eclypse") then makefolder("Eclypse") end; writefile(AUTO_FILE, name) end)
-        notify("Autoload", ok and ("set: " .. name) or "could not write file"); EX.autoloadShow()
-    end
-    function EX.autoloadRun() local n = EX.autoloadRead(); if n then Prefs.cfg_pick = n; EX.cfgLoad() end; EX.autoloadShow() end
-    EX.VER_DIR, EX.VER_KEEP, EX.VerMem = CFG_DIR .. "/versions", 25, (shared.EclypseVerMem or {})
-    shared.EclypseVerMem = EX.VerMem
-    function EX.verBase() local n = cfgClean(get("cfg_pick", "")); if n == "" then n = cfgClean(get("cfg_name", "")) end; if n == "" then n = "unsaved" end; return n end
-    function EX.verList()
-        local base, out = EX.verBase(), {}
-        if hasFS then
-            pcall(function() if not isfolder("Eclypse") then makefolder("Eclypse") end; if not isfolder(CFG_DIR) then makefolder(CFG_DIR) end; if not isfolder(EX.VER_DIR) then makefolder(EX.VER_DIR) end end)
-            local ok, files = pcall(listfiles, EX.VER_DIR)
-            if ok and type(files) == "table" then for _, f in ipairs(files) do local n = tostring(f):match("([^/\\]+)%.json$"); if n and n:sub(1, #base + 2) == base .. "__" then out[#out + 1] = n end end end
-        else for n in pairs(EX.VerMem) do if n:sub(1, #base + 2) == base .. "__" then out[#out + 1] = n end end end
-        table.sort(out, function(a, b) return a > b end); return out
-    end
-    function EX.verRefresh() if EX.verPick then EX.verPick.setOptions(EX.verList()) end end
-    function EX.verSave(tag)
-        EX.verSeq = (EX.verSeq or 0) + 1
-        local name = string.format("%s__%s-%02d", EX.verBase(), os.date("%Y%m%d-%H%M%S"), EX.verSeq % 100)
-        local okJ, json = pcall(function() return HttpService:JSONEncode({schema = 1, build = tostring(GameConfig.Build), saved = os.time(), tag = tostring(tag or "manual"), prefs = cfgSnapshot()}) end)
-        if not okJ then if EX.Log then EX.Log("error", "versions", "encode failed") end; return false end
-        if hasFS then
-            local ok = pcall(function() if not isfolder("Eclypse") then makefolder("Eclypse") end; if not isfolder(CFG_DIR) then makefolder(CFG_DIR) end; if not isfolder(EX.VER_DIR) then makefolder(EX.VER_DIR) end; writefile(EX.VER_DIR .. "/" .. name .. ".json", json) end)
-            if not ok then if EX.Log then EX.Log("error", "versions", "write failed") end; return false end
-        else EX.VerMem[name] = json end
-        local list = EX.verList()
-        for i = EX.VER_KEEP + 1, #list do if hasFS then pcall(function() delfile(EX.VER_DIR .. "/" .. list[i] .. ".json") end) else EX.VerMem[list[i]] = nil end end
-        EX.verRefresh(); if EX.Log then EX.Log("info", "versions", "saved " .. name .. " (" .. tostring(tag) .. ")") end
-        return true
-    end
-    function EX.verRead(name)
-        local json
-        if hasFS then local ok, res = pcall(readfile, EX.VER_DIR .. "/" .. name .. ".json"); if ok then json = res end else json = EX.VerMem[name] end
-        if type(json) ~= "string" then return nil, "version not found" end
-        local ok, tbl = pcall(function() return HttpService:JSONDecode(json) end)
-        if not ok or type(tbl) ~= "table" then return nil, "invalid version file" end
-        return (type(tbl.prefs) == "table") and tbl.prefs or tbl, nil, tbl
-    end
-    function EX.verRestore()
-        local name = cfgClean(get("cfg_ver", "")); if name == "" then notify("Versions", "pick a version first"); return end
-        local prefs, err = EX.verRead(name); if not prefs then notify("Versions", tostring(err)); return end
-        EX.verSave("before-restore")
-        notify("Versions", "restored " .. name .. " (" .. tostring(cfgApply(prefs)) .. " options)")
-    end
-    function EX.verDiff()
-        local name = cfgClean(get("cfg_ver", "")); if name == "" then notify("Versions", "pick a version first"); return end
-        local prefs, err = EX.verRead(name); if not prefs then notify("Versions", tostring(err)); return end
-        local cur, lines = cfgSnapshot(), {"[Eclypse version diff] " .. name .. " -> current"}
-        local function s(v) if type(v) == "table" then return tostring(v.Key) .. "/" .. tostring(v.Mode) end; return tostring(v) end
-        local keys = {}; for k in pairs(cur) do keys[k] = true end; for k in pairs(prefs) do keys[k] = true end
-        local list = {}; for k in pairs(keys) do list[#list + 1] = k end; table.sort(list)
-        for _, k in ipairs(list) do if s(prefs[k]) ~= s(cur[k]) and #lines < 60 then lines[#lines + 1] = string.format("  %s: version=%s current=%s", k, s(prefs[k]), s(cur[k])) end end
-        if #lines == 1 then lines[2] = "  no differences" end
-        EX.emit(table.concat(lines, "\n"), "Version diff")
-    end
-    EX.STATE_FILE, EX.FLAG_FILE = "Eclypse/state.json", "Eclypse/running.flag"
-    function EX.stateSave(force)
-        if not get("rec_on", true) and not force then return end
-        local ok, json = pcall(function()
-            local p = Main.Position
-            return HttpService:JSONEncode({schema = 1, saved = os.time(), prefs = cfgSnapshot(), page = EX.curPage, pos = {p.X.Scale, p.X.Offset, p.Y.Scale, p.Y.Offset}})
-        end)
-        if not ok then return end
-        if json == EX.stateLast and not force then return end
-        EX.stateLast = json; shared.EclypseState = json
-        if hasFS then pcall(function() if not isfolder("Eclypse") then makefolder("Eclypse") end; writefile(EX.STATE_FILE, json) end) end
-    end
-    function EX.stateRestore()
-        local json = shared.EclypseState
-        if hasFS then local ok, s = pcall(function() if isfile and isfile(EX.STATE_FILE) then return readfile(EX.STATE_FILE) end end); if ok and type(s) == "string" and s ~= "" then json = s end end
-        if type(json) ~= "string" then return false, "no saved state" end
-        local ok, tbl = pcall(function() return HttpService:JSONDecode(json) end)
-        if not ok or type(tbl) ~= "table" or type(tbl.prefs) ~= "table" then return false, "invalid state file" end
-        local n = cfgApply(tbl.prefs)
-        if type(tbl.pos) == "table" then
-            local sx, ox, sy, oy = tonumber(tbl.pos[1]), tonumber(tbl.pos[2]), tonumber(tbl.pos[3]), tonumber(tbl.pos[4])
-            local v = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-            if sx and ox and sy and oy and ox == ox and oy == oy and math.abs(ox) < v.X * 2 and math.abs(oy) < v.Y * 2 then Main.Position = UDim2.new(sx, ox, sy, oy) end
-        end
-        if type(tbl.page) == "string" and Pages[tbl.page] then SwitchPage(tbl.page) end
-        return true, n
-    end
-    -- bandeira de saida limpa: "running" durante a sessao, "clean" no unload; sem delfile
-    function EX.stateFlag(set)
-        if not hasFS then return false end
-        if set == nil then
-            local ok, r = pcall(function() if isfile and isfile(EX.FLAG_FILE) then return readfile(EX.FLAG_FILE) end end)
-            return ok and r == "running"
-        end
-        pcall(function() if not isfolder("Eclypse") then makefolder("Eclypse") end; writefile(EX.FLAG_FILE, set and "running" or "clean") end)
-    end
-    EX.cfgRefresh()
-
-    -- ---------- botao flutuante do menu ----------
-    function EX.styleToggle()
-        local m = Hud.mobile; if not m then return end
-        local s = getNum("set_tglsize", 44); m.Size = UDim2.fromOffset(s, s)
-        local cr = m:FindFirstChildOfClass("UICorner"); if cr then cr.CornerRadius = UDim.new(0, s * math.clamp(getNum("set_tglround", 100), 0, 100) / 200) end
-        m.BackgroundTransparency = math.clamp(getNum("set_tglbg", 0), 0, 100) / 100
-        local st = m:FindFirstChildOfClass("UIStroke"); if st then st.Thickness = get("set_tglglow", true) and (2 + 4 * getNum("set_tglglowi", 60) / 100) or 2 end
-    end
-    function EX.resetToggle() Hud.mobile.Position = UDim2.new(0, 10, 0.5, 0) end
-    do
-        local m = Hud.mobile
-        local okLogo = false
-        if EX.asset or EX.editable then
-            okLogo = pcall(function()
-                m.Text = ""
-                local box = EX.makeLogo(m, 30, {ZIndex = 2})
-                box.AnchorPoint = Vector2.new(0.5, 0.5); box.Position = UDim2.fromScale(0.5, 0.5); box.Size = UDim2.fromScale(0.78, 0.78)
-            end)
-        end
-        if not okLogo then m.Text = "E" end
-        local dragging, ds, sp = false, nil, nil
-        m.InputBegan:Connect(function(i)
-            if (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
-                EX.tglMoved = false
-                if not get("set_tgllock") then dragging = true; ds = i.Position; sp = m.Position end
-            end
-        end)
-        Conns[#Conns + 1] = UserInputService.InputChanged:Connect(function(i)
-            if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-                local d = i.Position - ds
-                if d.Magnitude > 5 then EX.tglMoved = true end
-                if EX.tglMoved then m.Position = UDim2.new(sp.X.Scale, sp.X.Offset + d.X, sp.Y.Scale, sp.Y.Offset + d.Y) end
-            end
-        end)
-        Conns[#Conns + 1] = UserInputService.InputEnded:Connect(function(i)
-            if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end
-        end)
-    end
-    EX.styleToggle()
-
-    -- som de clique (o ID do som pode ser trocado em EX.ClickSoundId)
-    EX.ClickSoundId = "rbxassetid://6895079853"
-    local clickSnd
-    Conns[#Conns + 1] = UserInputService.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 and GUI.Enabled and get("set_clicksnd") then
-            if not clickSnd then clickSnd = Instance.new("Sound"); clickSnd.SoundId = EX.ClickSoundId; clickSnd.Volume = 0.35; clickSnd.Parent = Overlay end
-            clickSnd:Play()
-        end
-    end)
-
-    -- ---------- hitbox ----------
-    local HB2 = {orig = setmetatable({}, {__mode = "k"}), friends = {}, reach = nil}
-    function HB2.isFriend(plr)
-        local c = HB2.friends[plr.UserId]
-        if c == nil then
-            HB2.friends[plr.UserId] = false
-            task.spawn(function() local ok, r = pcall(function() return LP:IsFriendsWith(plr.UserId) end); if ok then HB2.friends[plr.UserId] = r and true or false end end)
-            return false
-        end
-        return c
-    end
-    local function hbPart(char)
-        local w = get("hb_part", "Root")
-        if w == "Head" then return char:FindFirstChild("Head") elseif w == "Torso" then return char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") end
-        return char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart
-    end
-    local function hbRestore(part)
-        local o = HB2.orig[part]; if not o then return end; HB2.orig[part] = nil
-        if part.Parent then pcall(function() part.Size = o.size; part.Transparency = o.tr; part.CanCollide = o.cc; part.Massless = o.ms; part.Color = o.col; part.Material = o.mat end) end
-    end
-    local function hbTick()
-        local on = get("hb_on") and bindActive("hb_key")
-        if not on and next(HB2.orig) == nil then return end
-        local want = {}
-        if on then
-            if get("hb_npc") then initNPCs() end
-            local myhrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
-            local size = getNum("hb_size", 10); local tsize = Vector3.new(size, size, size)
-            local ttr = get("hb_hide") and 1 or (getNum("hb_see", 75) / 100)
-            local minR = getNum("hb_min", 0); local col = EX.AccentPresets[get("hb_color", "Accent")] or Theme.accent
-            for _, ent in ipairs(entities()) do
-                local ok = true
-                if ent.npc then ok = get("hb_npc") and true or false end
-                if ok and ent.plr then
-                    if get("hb_team", true) and not ent.enemy then ok = false end
-                    if ok and get("hb_friends", true) and HB2.isFriend(ent.plr) then ok = false end
-                end
-                if ok and minR > 0 and myhrp and (ent.hrp.Position - myhrp.Position).Magnitude < minR then ok = false end
-                if ok then
-                    local p = hbPart(ent.char)
-                    if p and p:IsA("BasePart") then
-                        want[p] = true
-                        if not HB2.orig[p] then HB2.orig[p] = {size = p.Size, tr = p.Transparency, cc = p.CanCollide, ms = p.Massless, col = p.Color, mat = p.Material} end
-                        if p.Size ~= tsize then p.Size = tsize end
-                        if p.Transparency ~= ttr then p.Transparency = ttr end
-                        if p.CanCollide then p.CanCollide = false end
-                        if not p.Massless then p.Massless = true end
-                        if p.Color ~= col then p.Color = col end
-                        if p.Material ~= Enum.Material.Neon then p.Material = Enum.Material.Neon end
-                    end
-                end
-            end
-        end
-        for p in pairs(HB2.orig) do if not want[p] then hbRestore(p) end end
-    end
-    local function reachRestore()
-        local r = HB2.reach; HB2.reach = nil
-        if r and r.part.Parent then pcall(function() r.part.Size = r.size; r.part.Massless = r.ms; r.part.CanCollide = r.cc end) end
-    end
-    local function reachTick()
-        local on = get("rc_on")
-        if not on and not HB2.reach then return end
-        local char = LP.Character; local tool = char and char:FindFirstChildOfClass("Tool"); local h = tool and tool:FindFirstChild("Handle")
-        if HB2.reach and (not on or HB2.reach.part ~= h) then reachRestore() end
-        if on and h and h:IsA("BasePart") then
-            if not HB2.reach then HB2.reach = {part = h, size = h.Size, ms = h.Massless, cc = h.CanCollide} end
-            local s = getNum("rc_size", 25); local t = Vector3.new(s, s, s)
-            if h.Size ~= t then h.Size = t end
-            if not h.Massless then h.Massless = true end
-            if h.CanCollide then h.CanCollide = false end
-        end
-    end
-
-    -- ---------- bots (clones locais, so voce ve) ----------
-    local Bots = {list = {}}
-    local ANIM = {R15 = {idle = "rbxassetid://507766666", walk = "rbxassetid://507777826"}, R6 = {idle = "rbxassetid://180435571", walk = "rbxassetid://180426354"}}
-    function EX.botClear()
-        for _, b in ipairs(Bots.list) do pcall(function() b.model:Destroy() end) end
-        Bots.list = {}
-    end
-    local function botSource()
-        if get("bot_avatar", "My Avatar") == "Random Player" then
-            local c = {}
-            for _, p in ipairs(Players:GetPlayers()) do if p ~= LP and p.Character then c[#c + 1] = p end end
-            if #c > 0 then local p = c[math.random(#c)]; return p.Character, p.UserId end
-        end
-        return LP.Character, LP.UserId
-    end
-    Bots.busy = false
-    local function validBot(m) return m ~= nil and m:FindFirstChildOfClass("Humanoid") ~= nil and m:FindFirstChild("HumanoidRootPart") ~= nil end
-    function EX.botSpawn()
-        if Bots.busy then notify("Bots", "spawn in progress"); return end
-        local me = LP.Character; local hrp = me and (me:FindFirstChild("HumanoidRootPart") or me.PrimaryPart)
-        if not hrp then notify("Bots", "no character yet"); return end
-        local n = math.clamp(getNum("bot_count", 3), 1, 10)
-        if #Bots.list + n > 25 then n = 25 - #Bots.list end
-        if n <= 0 then notify("Bots", "limit of 25 reached"); return end
-        Bots.busy = true
-        task.spawn(function()
-            local why, spawned, viaFallback, templates = {cloneFailed = 0, noHumanoid = 0, fallbackFailed = 0}, 0, 0, {}
-            local okRun, errRun = pcall(function()
-                for i = 1, n do
-                    local src, uid = botSource()
-                    local clone
-                    if src then
-                        local was = src.Archivable; src.Archivable = true
-                        local ok, c = pcall(function() return src:Clone() end)
-                        src.Archivable = was
-                        if ok and c then clone = c else why.cloneFailed = why.cloneFailed + 1 end
-                    end
-                    if clone and not validBot(clone) then why.noHumanoid = why.noHumanoid + 1; clone:Destroy(); clone = nil end
-                    if not clone then
-                        local tpl = templates[uid]
-                        if not tpl then
-                            local ok, m = pcall(function() return Players:CreateHumanoidModelFromUserId(uid) end)
-                            if ok and m then templates[uid] = m; tpl = m end
-                        end
-                        local ok2, c2 = false, nil
-                        if tpl then ok2, c2 = pcall(function() return tpl:Clone() end) end
-                        if ok2 and validBot(c2) then clone = c2; viaFallback = viaFallback + 1 else why.fallbackFailed = why.fallbackFailed + 1 end
-                    end
-                    if clone then
-                        for _, d in ipairs(clone:GetDescendants()) do
-                            if d:IsA("LuaSourceContainer") then d:Destroy() elseif d:IsA("BasePart") then d.CanCollide = false end
-                        end
-                        local hum = clone:FindFirstChildOfClass("Humanoid"); local chrp = clone:FindFirstChild("HumanoidRootPart")
-                        local idx = #Bots.list + 1
-                        clone.Name = "EclypseBot" .. idx; hum.DisplayName = "Bot " .. idx; hum.WalkSpeed = getNum("bot_speed", 16)
-                        clone.Parent = Workspace
-                        clone:PivotTo(hrp.CFrame * CFrame.new((i - (n + 1) / 2) * 3, 0, 4))
-                        local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
-                        local ids = ANIM[hum.RigType == Enum.HumanoidRigType.R15 and "R15" or "R6"]
-                        local tracks = {}
-                        for nm, id in pairs(ids) do
-                            local a = Instance.new("Animation"); a.AnimationId = id
-                            local okT, tr = pcall(function() return animator:LoadAnimation(a) end)
-                            if okT and tr then tracks[nm] = tr end
-                        end
-                        if tracks.idle then tracks.idle.Looped = true; tracks.idle:Play() end
-                        Bots.list[idx] = {model = clone, hum = hum, hrp = chrp, tracks = tracks, moving = false}
-                        spawned = spawned + 1
-                    end
-                end
-            end)
-            for _, m in pairs(templates) do pcall(function() m:Destroy() end) end
-            Bots.busy = false
-            if not okRun then warn("[Eclypse] Bots: " .. tostring(errRun)) end
-            notify("Bots", "Spawned " .. spawned .. "/" .. n .. (viaFallback > 0 and (" (" .. viaFallback .. " via avatar fallback)") or ""))
-            if spawned < n then warn(string.format("[Eclypse] Bots: %d/%d | clone failed: %d | clone without Humanoid/HumanoidRootPart: %d | avatar fallback failed: %d", spawned, n, why.cloneFailed, why.noHumanoid, why.fallbackFailed)) end
-        end)
-    end
-    function EX.botBring()
-        local me = LP.Character; local hrp = me and me:FindFirstChild("HumanoidRootPart"); if not hrp then return end
-        local n = #Bots.list
-        for i, b in ipairs(Bots.list) do if b.model.Parent then b.model:PivotTo(hrp.CFrame * CFrame.new((i - (n + 1) / 2) * 3, 0, 4)) end end
-        if n > 0 then notify("Bots", "brought " .. n .. " bots") end
-    end
-    local function botsTick()
-        local me = LP.Character; local hrp = me and me:FindFirstChild("HumanoidRootPart"); if not hrp then return end
-        local mode = get("bot_mode", "Follow Me"); local spd = getNum("bot_speed", 16); local dist = getNum("bot_dist", 6); local orb = getNum("bot_orbit", 8)
-        local n, t = #Bots.list, os.clock()
-        for i = n, 1, -1 do
-            local b = Bots.list[i]
-            if not b.model.Parent or not b.hrp.Parent then table.remove(Bots.list, i)
-            else
-                b.hum.WalkSpeed = spd
-                local target
-                if mode == "Follow Me" then local a = (i / n) * math.pi * 2; target = hrp.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * dist
-                elseif mode == "Orbit Me" then local a = t * 0.9 + (i / n) * math.pi * 2; target = hrp.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * orb
-                elseif mode == "Line Up" then target = (hrp.CFrame * CFrame.new((i - (n + 1) / 2) * 3.5, 0, dist)).Position end
-                if (b.hrp.Position - hrp.Position).Magnitude > 120 then b.model:PivotTo(hrp.CFrame * CFrame.new(0, 0, 5)) end
-                local moving = false
-                if target then
-                    local flat = (target - b.hrp.Position) * Vector3.new(1, 0, 1)
-                    if flat.Magnitude > 2 then b.hum:MoveTo(target); moving = true end
-                end
-                if b.tracks.walk then
-                    if moving and not b.moving then b.tracks.walk:Play(0.15) elseif (not moving) and b.moving then b.tracks.walk:Stop(0.15) end
-                end
-                b.moving = moving
-            end
-        end
-    end
-
-    -- ---------- safety ----------
-    local SF = {char = nil, last = nil, spawnT = 0, safe = nil, bangT = 0, dirty = false, n = 0, nT = 0}
-    local function sfAny() return get("sf_fling") or get("sf_bang") or get("sf_sit") or get("sf_ragdoll") or get("sf_tp") or get("sf_void") end
-    local function sfNotify(msg) if os.clock() - SF.nT > 2 then SF.nT = os.clock(); notify("Safety", msg) end end
-    local function safety10()
-        local any = sfAny()
-        if not any and not SF.dirty then return end
-        local char = LP.Character; local hum = char and char:FindFirstChildOfClass("Humanoid"); local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        if not (hum and hrp) then return end
-        if SF.char ~= char then SF.char = char; SF.last = nil; SF.safe = nil; SF.spawnT = os.clock() end
-        pcall(function()
-            hum:SetStateEnabled(Enum.HumanoidStateType.Seated, not get("sf_sit"))
-            hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, not get("sf_ragdoll"))
-            hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, not get("sf_ragdoll"))
-        end)
-        if not any then SF.dirty = false; return end
-        SF.dirty = true
-        if hum.Health <= 0 then return end
-        local now, pos = os.clock(), hrp.Position
-        if get("sf_sit") and hum.Sit then hum.Sit = false end
-        if get("sf_ragdoll") then
-            local st = hum:GetState()
-            if st == Enum.HumanoidStateType.Ragdoll or st == Enum.HumanoidStateType.FallingDown then hum:ChangeState(Enum.HumanoidStateType.GettingUp) end
-            if hum.PlatformStand then hum.PlatformStand = false end
-        end
-        if get("sf_fling") then
-            SF.n = SF.n + 1
-            if SF.n % 3 == 0 then
-                for _, plr in ipairs(Players:GetPlayers()) do
-                    local c = plr ~= LP and plr.Character
-                    if c then for _, p in ipairs(c:GetChildren()) do if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end end end
-                end
-            end
-        end
-        if get("sf_tp") and SF.last and now - SF.spawnT > 1.5 and (pos - SF.last).Magnitude > getNum("sf_tpdist", 80) then
-            hrp.CFrame = CFrame.new(SF.last) * (hrp.CFrame - hrp.CFrame.Position); hrp.AssemblyLinearVelocity = Vector3.zero
-            pos = SF.last; sfNotify("teleport blocked")
-        end
-        SF.last = pos
-        local voidY = getNum("sf_voidy", -100)
-        if hum.FloorMaterial ~= Enum.Material.Air and pos.Y > voidY + 20 then SF.safe = pos end
-        if get("sf_void") and SF.safe and pos.Y < voidY then
-            hrp.CFrame = CFrame.new(SF.safe + Vector3.new(0, 4, 0)); hrp.AssemblyLinearVelocity = Vector3.zero; sfNotify("saved from the void")
-        end
-        if get("sf_bang") then
-            local near
-            for _, plr in ipairs(Players:GetPlayers()) do
-                local c = plr ~= LP and plr.Character; local r = c and c:FindFirstChild("HumanoidRootPart")
-                if r and (r.Position - pos).Magnitude < 2.6 then near = r; break end
-            end
-            if near then
-                SF.bangT = SF.bangT + 0.1
-                if SF.bangT >= 0.8 then
-                    SF.bangT = 0
-                    local away = (pos - near.Position) * Vector3.new(1, 0, 1)
-                    away = away.Magnitude > 0.1 and away.Unit or Vector3.new(0, 0, -1)
-                    hrp.CFrame = hrp.CFrame + away * 25; sfNotify("moved away from a player")
-                end
-            else SF.bangT = 0 end
-        end
-    end
-    local function flingTick()
-        if not get("sf_fling") then return end
-        local char = LP.Character; local hrp = char and char:FindFirstChild("HumanoidRootPart"); if not hrp then return end
-        local v = hrp.AssemblyLinearVelocity; local hv = Vector3.new(v.X, 0, v.Z)
-        local thr = 140
-        if get("mv_fly") then thr = thr + getNum("mv_flyspeed", 60) * 1.2 end
-        if get("mv_speed") or get("misc_bhop") then thr = thr + 80 end
-        if hv.Magnitude > thr then hrp.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0) end
-        if hrp.AssemblyAngularVelocity.Magnitude > 60 then hrp.AssemblyAngularVelocity = Vector3.zero end
-    end
-
-    -- ---------- loop unico dos modulos novos ----------
-    local acc10, acc20 = 0, 0
-    Conns[#Conns + 1] = RunService.Heartbeat:Connect(function(dt)
-        acc10 = acc10 + dt; acc20 = acc20 + dt
-        if acc10 >= 0.1 then acc10 = 0; safe("hitbox", hbTick); safe("reach", reachTick); safe("safety", safety10) end
-        if acc20 >= 0.05 then acc20 = 0; if #Bots.list > 0 then safe("bots", botsTick) end end
-        if get("sf_fling") then safe("antifling", flingTick) end
-    end)
-
-    function EX.featureCleanup()
-        for p in pairs(HB2.orig) do hbRestore(p) end
-        reachRestore(); EX.botClear()
-        local char = LP.Character; local hum = char and char:FindFirstChildOfClass("Humanoid")
-        if hum then pcall(function() hum:SetStateEnabled(Enum.HumanoidStateType.Seated, true); hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true); hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true) end) end
-    end
-end
-
-local gPoll, gTrack, gCircles, gAim, gSilent, gRage, gKill, gTrig, gESP = guard("binds", pollBinds), guard("track", trackEntities), guard("circles", updateCircles), guard("aimbot", runAimbot), guard("silent", runSilent), guard("ragebot", runRage), guard("killall", runKillAll), guard("trigger", runTrigger), guard("esp", renderESP)
-local gHB = guard("heartbeat", onHeartbeat)
-local gNPC = guard("npc", initNPCs)
-local rapidLast, bulletLast = 0, 0
-local function rapidGap() if get("wpn_cd", false) then return math.max(getNum("wpn_cdval", 500), 10) / 1000 end; return 0.04 end
-do
-    local acc = 0
-    Conns[#Conns + 1] = RunService.Heartbeat:Connect(function(dt)
-        if not get("wpn_cd", false) or GUI.Enabled then acc = 0; return end
-        if not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then acc = 0; return end
-        local c = LP.Character
-        if not (c and c:FindFirstChildOfClass("Tool")) then acc = 0; return end
-        acc = acc + dt
-        local gap = math.clamp(getNum("wpn_cdval", 0), 10, 2000) / 1000
-        if acc >= gap then acc = 0; pcall(clickFire) end
-    end)
-end
-local gRapid = guard("rapid", function() if not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then return end; if UserInputService:GetFocusedTextBox() or GUI.Enabled then return end; local now = os.clock(); if get("wpn_rapid") and now - rapidLast > rapidGap() then rapidLast = now; clickFire() end; if get("trc_on") and now - bulletLast > 0.1 then bulletLast = now; spawnBulletTracer() end end)
-
--- Mira só roda em partida: menu fechado, sem caixa de texto, personagem vivo e mouse travado no centro (cursor livre = lobby/menu do jogo)
-local function aimAllowed()
-    if GUI.Enabled or Confirm.Visible then return false end
-    if UserInputService:GetFocusedTextBox() then return false end
-    local c = LP.Character; local h = c and c:FindFirstChildOfClass("Humanoid")
-    if not h or h.Health <= 0 then return false end
-    if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then return true end
-    local cam, head = Workspace.CurrentCamera, c:FindFirstChild("Head")
-    return cam ~= nil and head ~= nil and (cam.CFrame.Position - head.Position).Magnitude < 2
-end
-pcall(function() RunService:UnbindFromRenderStep("DrxMain") end)
-RunService:BindToRenderStep("DrxMain", Enum.RenderPriority.Camera.Value + 1, function(dt) FrameNo = FrameNo + 1; fpsAvg = fpsAvg + (1 / math.max(dt, 1e-4) - fpsAvg) * 0.05; gPoll(); local cam = Workspace.CurrentCamera; if not cam then return end; if get("aim_on") or get("sil_on") or get("rage_on") or get("trg_on") or get("ra_kill") then gNPC() end; if get("aim_on") or get("sil_on") or get("rage_on") or get("trg_on") or get("ra_kill") or get("esp_path") then gTrack() end; gCircles(cam); if get("ra_kill") and not HB.paused then gKill(cam, dt) end; if HB.paused or not aimAllowed() then Silent.target = nil; Silent.shooting = false else gAim(cam, dt); gSilent(cam, dt); gRage(cam, dt); gTrig(cam, dt) end; gESP(cam, dt); gRapid(); if os.clock() - EX.profT > 15 then EX.profReport() end end)
-Conns[#Conns + 1] = RunService.Heartbeat:Connect(function(dt) gHB(dt) end)
-Conns[#Conns + 1] = UserInputService.JumpRequest:Connect(function() if get("mod_infjump", false) then local c = LP.Character; local h = c and c:FindFirstChildOfClass("Humanoid"); if h and h.Health > 0 then h:ChangeState(Enum.HumanoidStateType.Jumping) end end end)
-Conns[#Conns + 1] = LP.Idled:Connect(function() if get("misc_afk") then pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end) end end)
-
-local dragging, dragStart, startPos = false, nil, nil
-local function menuMatch(input, mk) return (input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode.Name == mk.Key) or (input.UserInputType == Enum.UserInputType.MouseButton1 and mk.Key == "LMB") or (input.UserInputType == Enum.UserInputType.MouseButton2 and mk.Key == "RMB") or (input.UserInputType == Enum.UserInputType.MouseButton3 and mk.Key == "MMB") end
-Conns[#Conns + 1] = UserInputService.InputBegan:Connect(function(input, processed) if input.UserInputType == Enum.UserInputType.MouseButton1 and (not processed) and get("trc_on") and not GUI.Enabled then bulletLast = os.clock(); pcall(spawnBulletTracer) end; if processed then return end; local mk = get("misc_menukey", {Key = "RightShift", Mode = "Toggle"}); local match = menuMatch(input, mk); if mk.Mode == "Toggle" and match then GUI.Enabled = not GUI.Enabled elseif mk.Mode == "Hold" and match then GUI.Enabled = true end end)
-Conns[#Conns + 1] = UserInputService.InputEnded:Connect(function(input) local mk = get("misc_menukey", {Key = "RightShift", Mode = "Toggle"}); if mk.Mode == "Hold" and menuMatch(input, mk) then GUI.Enabled = false end; if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false; activeSlider = nil end end)
-TopBar.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = true; dragStart = input.Position; startPos = Main.Position end end)
-Conns[#Conns + 1] = UserInputService.InputChanged:Connect(function(input) if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then local d = input.Position - dragStart; Main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X / (EX.uiScaleValue or 1), startPos.Y.Scale, startPos.Y.Offset + d.Y / (EX.uiScaleValue or 1)) end; if activeSlider and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then if activeSlider.track and activeSlider.track.Parent then local pct = math.clamp((input.Position.X - activeSlider.track.AbsolutePosition.X) / math.max(activeSlider.track.AbsoluteSize.X, 1), 0, 1); activeSlider.update(pct) else activeSlider = nil end end end)
-
--- =====================================================================
--- THEME SCENES — cena animada por tema, dentro do cabeçalho, ao lado do nome.
--- Tudo em Frames dentro do TopBar (nada de Drawing, nada fora da UI).
--- Envolvido em função própria: não consome slots de local do chunk principal.
--- =====================================================================
-local function buildThemeScenes()
-    local ThemeFx = {}
-    EX.ThemeFx = ThemeFx
-
-    -- Faixa da cena no cabeçalho (TopBar tem 50px de altura; 2px finais são a linha de destaque).
-    local SX, SY, W, H = 236, 3, 516, 44
-
-    local function rand(a, b) return a + (b - a) * math.random() end
-
-    -- applyTheme/applyAccent recolorem qualquer Frame cuja cor seja igual à da paleta.
-    -- K() desvia 1 unidade de azul se a cor colidir, para a cena nunca ser recolorida por engano.
-    local reserved = {}
-    local function ckey(c) return math.floor(c.R * 255 + 0.5) * 65536 + math.floor(c.G * 255 + 0.5) * 256 + math.floor(c.B * 255 + 0.5) end
-    for _, th in ipairs(EX.Themes) do
-        for _, c in pairs(th.pal) do if typeof(c) == "Color3" then reserved[ckey(c)] = true end end
-    end
-    for _, c in pairs(EX.AccentPresets) do reserved[ckey(c)] = true end
-    local function K(r, g, b)
-        local c = Color3.fromRGB(r, g, b)
-        if reserved[ckey(c)] then c = Color3.fromRGB(r, g, b > 0 and b - 1 or b + 1) end
-        return c
-    end
-
-    local S = {root = nil, ups = {}, conn = nil, theme = nil, t = 0, acc = 0}
-
-    local function clear()
-        if S.conn then pcall(function() S.conn:Disconnect() end); S.conn = nil end
-        if S.root then pcall(function() S.root:Destroy() end); S.root = nil end
-        S.ups = {}
-    end
-
-    local function up(fn) S.ups[#S.ups + 1] = fn end
-
-    -- ---------------------------------------------------------------
-    -- primitivas (posição = ponto de ancoragem, padrão centro)
-    -- ---------------------------------------------------------------
-    local function mk(parent, cx, cy, w, h, col, tr, z, round, ax, ay)
-        local f = Instance.new("Frame")
-        f.BorderSizePixel = 0; f.Active = false
-        f.AnchorPoint = Vector2.new(ax or 0.5, ay or 0.5)
-        f.Position = UDim2.fromOffset(cx, cy)
-        f.Size = UDim2.fromOffset(w, h)
-        f.BackgroundColor3 = col; f.BackgroundTransparency = tr or 0
-        f.ZIndex = z or 5
-        if round then
-            local c = Instance.new("UICorner")
-            c.CornerRadius = (round == true) and UDim.new(1, 0) or UDim.new(0, round)
-            c.Parent = f
-        end
-        f.Parent = parent
-        return f
-    end
-    local function disc(parent, cx, cy, d, col, tr, z) return mk(parent, cx, cy, d, d, col, tr, z, true) end
-    local function grp(parent, cx, cy, w, h, z, ax, ay) return mk(parent, cx, cy, w, h, Color3.new(1, 1, 1), 1, z or 5, false, ax, ay) end
-    local function ring(parent, cx, cy, w, h, col, th, tr, z)
-        local f = mk(parent, cx, cy, w, h, col, 1, z, true)
-        local s = Instance.new("UIStroke"); s.Color = col; s.Thickness = th or 1; s.Transparency = tr or 0; s.Parent = f
-        return f, s
-    end
-    local function grad(f, seq, rot)
-        local g = Instance.new("UIGradient"); g.Transparency = seq; g.Rotation = rot or 0; g.Parent = f
-        return g
-    end
-    -- triângulo em degraus: dir = -1 aponta pra cima (telhado), dir = 1 aponta pra baixo (estalactite)
-    local function tri(parent, cx, y0, w, h, col, z, dir)
-        local n = math.max(2, math.floor(h / 2)); local sh = h / n; local out = {}
-        for i = 0, n - 1 do
-            out[#out + 1] = mk(parent, cx, y0 + dir * (i + 0.5) * sh, math.max(2, w * (1 - i / n)), sh + 0.6, col, 0, z)
-        end
-        return out
-    end
-    local function label(parent, cx, cy, w, h, txt, col, size, z)
-        local l = Instance.new("TextLabel")
-        l.BackgroundTransparency = 1; l.BorderSizePixel = 0; l.Active = false
-        l.AnchorPoint = Vector2.new(0.5, 0.5); l.Position = UDim2.fromOffset(cx, cy); l.Size = UDim2.fromOffset(w, h)
-        l.Text = txt; l.TextColor3 = col; l.TextSize = size; l.Font = Enum.Font.GothamBlack; l.ZIndex = z or 9
-        l.Parent = parent
-        return l
-    end
-
-    -- ---------------------------------------------------------------
-    -- blocos reutilizáveis
-    -- ---------------------------------------------------------------
-    local function starfield(R, n, col, maxY)
-        local list = {}
-        for i = 1, n do
-            list[i] = {f = disc(R, rand(6, W - 6), rand(3, maxY or H - 4), math.random() < 0.25 and 2 or 1.4, col, 0.4, 4), ph = rand(0, 6.28), sp = rand(0.8, 2.6)}
-        end
-        up(function(t)
-            for _, s in ipairs(list) do s.f.BackgroundTransparency = 0.15 + 0.7 * (0.5 + 0.5 * math.sin(t * s.sp + s.ph)) end
-        end)
-    end
-
-    local function cloud(R, x, y, w, col, tr, z)
-        local g = grp(R, x, y, w, w * 0.5, z)
-        mk(g, w / 2, w * 0.36, w, w * 0.26, col, tr, z, true)
-        disc(g, w * 0.34, w * 0.24, w * 0.34, col, tr, z)
-        disc(g, w * 0.62, w * 0.2, w * 0.44, col, tr, z)
-        return g
-    end
-
-    -- itens {g, x, y, v, w}: deriva horizontal com wrap
-    local function drifter(items)
-        up(function(t, dt)
-            for _, it in ipairs(items) do
-                it.x = it.x + it.v * dt
-                if it.x > W + it.w then it.x = -it.w end
-                it.g.Position = UDim2.fromOffset(it.x, it.y + (it.bob and math.sin(t * 0.8 + it.x * 0.02) * it.bob or 0))
-            end
-        end)
-    end
-
-    local function rising(R, n, colA, colB, vmin, vmax, dmin, dmax, z)
-        local list = {}
-        for i = 1, n do
-            list[i] = {f = disc(R, 0, 0, rand(dmin, dmax), math.random() < 0.5 and colA or colB, 0.4, z or 5), x = rand(0, W), y = rand(0, H), v = rand(vmin, vmax), ph = rand(0, 6.28)}
-        end
-        up(function(t, dt)
-            for _, e in ipairs(list) do
-                e.y = e.y - e.v * dt
-                if e.y < -4 then e.y = H + 4; e.x = rand(0, W) end
-                e.f.Position = UDim2.fromOffset(e.x + math.sin(t + e.ph) * 4, e.y)
-                e.f.BackgroundTransparency = 0.3 + 0.5 * math.abs(math.sin(t * 2 + e.ph))
-            end
-        end)
-    end
-
-    local function bird(R, x, y, col, z)
-        local g = grp(R, x, y, 14, 6, z or 7)
-        local wl = mk(g, 7, 3, 7, 1.6, col, 0, z or 7, true, 1, 0.5)
-        local wr = mk(g, 7, 3, 7, 1.6, col, 0, z or 7, true, 0, 0.5)
-        return g, wl, wr
-    end
-
-    -- ---------------------------------------------------------------
-    -- CENAS
-    -- ---------------------------------------------------------------
-    local scenes, skies = {}, {}
-
-    -- ECLYPSE: eclipse total com corona pulsando, raios e brasas.
-    skies.Eclypse = K(12, 6, 10)
-    scenes.Eclypse = function(R)
-        local red = K(255, 40, 60)
-        starfield(R, 22, K(255, 255, 255), H - 4)
-        local cx, cy = 330, H / 2
-        local halo = disc(R, cx, cy, 74, red, 0.92, 6)
-        local halo2 = disc(R, cx, cy, 50, red, 0.8, 7)
-        disc(R, cx, cy, 28, K(255, 90, 100), 0.05, 8)
-        local _, rimS = ring(R, cx, cy, 31, 31, K(255, 170, 170), 1.5, 0.3, 9)
-        local rays = {}
-        for i = 1, 12 do
-            local a = (i - 1) * math.pi / 6
-            rays[i] = mk(R, cx + math.cos(a) * 26, cy + math.sin(a) * 26, 2, 9 + (i % 2) * 5, red, 0.5, 8, true)
-            rays[i].Rotation = math.deg(a) + 90
-        end
-        local moon = disc(R, cx - 70, cy, 30, K(5, 3, 8), 0, 11)
-        local scan = mk(R, 0, 0, W, 1, red, 0.8, 12, false, 0, 0)
-        rising(R, 14, K(255, 90, 100), K(255, 150, 90), 6, 16, 1.5, 3, 5)
-        up(function(t)
-            local c = (t % 14) / 14
-            local mx = cx - 70 + 140 * c
-            moon.Position = UDim2.fromOffset(mx, cy)
-            local cover = math.clamp(1 - math.abs(mx - cx) / 24, 0, 1)
-            halo.BackgroundTransparency = 0.92 - 0.12 * cover + 0.03 * math.sin(t * 2)
-            halo2.BackgroundTransparency = 0.8 - 0.25 * cover
-            rimS.Transparency = 0.3 - 0.3 * cover
-            for i, r in ipairs(rays) do r.BackgroundTransparency = 0.7 - 0.5 * cover + 0.15 * math.sin(t * 3 + i) end
-            scan.Position = UDim2.fromOffset(0, (t * 14) % H)
-        end)
-    end
-
-    -- OVERWORLD: herói pixel correndo, pula e acerta o bloco "?" que solta moeda; nuvens, colinas, cano.
-    skies.Overworld = K(112, 172, 238)
-    scenes.Overworld = function(R)
-        local gy = H - 8
-        disc(R, 90, H + 12, 84, K(86, 176, 76), 0, 4)
-        disc(R, 190, H + 18, 104, K(74, 160, 66), 0, 4)
-        disc(R, 400, H + 14, 92, K(86, 176, 76), 0, 4)
-        local cl = {}
-        for i = 1, 4 do
-            local w = rand(36, 58); local x, y = rand(0, W), rand(4, 16)
-            cl[i] = {g = cloud(R, x, y, w, K(255, 255, 254), 0.05, 5), x = x, y = y, v = rand(5, 12), w = w}
-        end
-        drifter(cl)
-        mk(R, 0, gy, W, 3, K(96, 186, 72), 0, 6, false, 0, 0)
-        mk(R, 0, gy + 3, W, 6, K(168, 104, 64), 0, 6, false, 0, 0)
-        for i = 0, 31 do mk(R, i * 16 + 8, gy + 6, 14, 2, K(146, 88, 52), 0, 6) end
-        -- cano
-        mk(R, 452, gy - 8, 18, 16, K(60, 170, 70), 0, 7)
-        mk(R, 452, gy - 16, 24, 6, K(80, 200, 90), 0, 8, 1)
-        mk(R, 447, gy - 8, 3, 14, K(120, 230, 130), 0.3, 8)
-        -- bloco ?
-        local bx, by = 262, 14
-        local block = grp(R, bx, by, 14, 14, 8)
-        mk(block, 7, 7, 14, 14, K(250, 190, 40), 0, 8, 2)
-        mk(block, 7, 7, 10, 10, K(236, 160, 22), 0, 8, 1)
-        label(block, 7, 7, 14, 14, "?", K(255, 250, 220), 11, 9)
-        local coin = mk(R, bx, by - 4, 8, 11, K(255, 215, 40), 0, 7, true)
-        coin.Visible = false
-        -- moedas flutuantes
-        local coins = {}
-        for i = 1, 3 do coins[i] = mk(R, 120 + i * 22, 16 + (i % 2) * 4, 7, 10, K(255, 215, 40), 0, 6, true) end
-        -- herói
-        local hero = grp(R, -14, gy, 12, 16, 9, 0.5, 1)
-        local skin, red, blue = K(255, 205, 160), K(222, 44, 44), K(48, 90, 210)
-        mk(hero, 6, 2.5, 10, 4, red, 0, 10, 1)
-        mk(hero, 9.5, 4.5, 6, 2, red, 0, 10, 1)
-        mk(hero, 6, 6.5, 8, 5, skin, 0, 9, 1)
-        mk(hero, 6.5, 8.4, 6, 1.4, K(90, 50, 30), 0, 10)
-        mk(hero, 6, 11, 9, 4, red, 0, 9, 1)
-        mk(hero, 6, 12.5, 8, 4, blue, 0, 10, 1)
-        local legA = mk(hero, 4, 14.8, 4, 3, K(110, 64, 34), 0, 9, 1)
-        local legB = mk(hero, 8, 14.8, 4, 3, K(110, 64, 34), 0, 9, 1)
-        local hx, jt, hit, bounce, ct = -14, nil, false, nil, nil
-        up(function(t, dt)
-            hx = hx + 62 * dt
-            if hx > W + 14 then hx = -14 end
-            local jy = 0
-            if not jt and hx > 243 and hx < 250 then jt = 0; hit = false end
-            if jt then
-                jt = jt + dt
-                local u = jt / 0.55
-                if u >= 1 then jt = nil else
-                    jy = -4 * 14 * u * (1 - u)
-                    if u > 0.45 and not hit then hit = true; bounce = 0; ct = 0 end
-                end
-            end
-            hero.Position = UDim2.fromOffset(hx, gy + jy)
-            local sw = (jt and 0 or math.sin(t * 16)) * 1.6
-            legA.Position = UDim2.fromOffset(4 + sw, 14.8); legB.Position = UDim2.fromOffset(8 - sw, 14.8)
-            local off = 0
-            if bounce then
-                bounce = bounce + dt
-                off = -math.sin(math.min(bounce / 0.2, 1) * math.pi) * 5
-                if bounce > 0.2 then bounce = nil; off = 0 end
-            end
-            block.Position = UDim2.fromOffset(bx, by + off)
-            if ct then
-                ct = ct + dt
-                local u = ct / 0.7
-                if u >= 1 then ct = nil; coin.Visible = false else
-                    coin.Visible = true
-                    coin.Position = UDim2.fromOffset(bx, by - 6 - 22 * math.sin(u * math.pi * 0.6))
-                    coin.Size = UDim2.fromOffset(2 + 6 * math.abs(math.cos(t * 14)), 11)
-                    coin.BackgroundTransparency = u > 0.7 and (u - 0.7) / 0.3 or 0
-                end
-            end
-            for i, c in ipairs(coins) do c.Size = UDim2.fromOffset(2 + 5 * math.abs(math.cos(t * 4 + i)), 10) end
-        end)
-    end
-
-    -- HALLOWEEN: lua vermelha, abóbora acesa tremeluzindo, morcegos batendo asa, aranha descendo, árvore morta, lápides.
-    skies.Halloween = K(26, 10, 36)
-    scenes.Halloween = function(R)
-        local blk = K(8, 3, 12)
-        starfield(R, 12, K(255, 220, 200), 24)
-        local mx, my = W - 92, 17
-        disc(R, mx, my, 60, K(150, 20, 30), 0.9, 5)
-        disc(R, mx, my, 32, K(212, 40, 42), 0, 6)
-        disc(R, mx - 6, my - 4, 6, K(176, 30, 34), 0, 7)
-        disc(R, mx + 6, my + 5, 8, K(176, 30, 34), 0, 7)
-        disc(R, mx + 2, my - 9, 4, K(176, 30, 34), 0, 7)
-        local fog = {}
-        for i = 1, 3 do
-            local x = rand(0, W)
-            fog[i] = {g = mk(R, x, H - 8 - i * 3, 120, 7, K(170, 120, 200), 0.92, 6, true), x = x, y = H - 8 - i * 3, v = rand(5, 10), w = 120}
-        end
-        drifter(fog)
-        -- árvore morta
-        mk(R, 40, H - 14, 5, 30, blk, 0, 6, 2)
-        local br = {{34, H - 26, 3, 16, -35}, {47, H - 24, 3, 14, 32}, {38, H - 36, 2, 10, -15}, {44, H - 34, 2, 9, 22}}
-        for _, b in ipairs(br) do local f = mk(R, b[1], b[2], b[3], b[4], blk, 0, 6, 1); f.Rotation = b[5] end
-        mk(R, 0, H - 4, W, 4, K(14, 6, 20), 0, 6, false, 0, 0)
-        -- lápides
-        for _, x in ipairs({110, 138, 168}) do mk(R, x, H - 10, 9, 12, K(62, 56, 78), 0, 6, 3) end
-        mk(R, 200, H - 12, 2, 14, K(62, 56, 78), 0, 6); mk(R, 200, H - 14, 8, 2, K(62, 56, 78), 0, 6)
-        -- abóbora
-        local px = 440
-        local glow = disc(R, px, H - 12, 40, K(255, 140, 20), 0.82, 6)
-        local pg = grp(R, px, H - 5, 24, 20, 8, 0.5, 1)
-        disc(pg, 12, 11, 20, K(240, 112, 18), 0, 8)
-        disc(pg, 5.5, 11, 12, K(224, 98, 12), 0, 8)
-        disc(pg, 18.5, 11, 12, K(224, 98, 12), 0, 8)
-        mk(pg, 12, 1.5, 3, 4, K(60, 120, 40), 0, 8, 1)
-        local face = K(255, 226, 96)
-        local fl = {}
-        local e1 = mk(pg, 8, 9, 4, 4, face, 0, 9); e1.Rotation = 45
-        local e2 = mk(pg, 16, 9, 4, 4, face, 0, 9); e2.Rotation = 45
-        for i = 0, 3 do fl[#fl + 1] = mk(pg, 7 + i * 3.4, 15 + (i % 2) * 1.2, 2.6, 2.4, face, 0, 9) end
-        fl[#fl + 1] = e1; fl[#fl + 1] = e2
-        -- morcegos
-        local bats = {}
-        for i = 1, 3 do
-            local g = grp(R, 0, 0, 22, 10, 10)
-            disc(g, 11, 5, 5, blk, 0, 11)
-            mk(g, 9.5, 2, 1.5, 3, blk, 0, 11); mk(g, 12.5, 2, 1.5, 3, blk, 0, 11)
-            local wl = mk(g, 8.5, 5, 9, 3, blk, 0, 10, 1, 1, 0.5)
-            local wr = mk(g, 13.5, 5, 9, 3, blk, 0, 10, 1, 0, 0.5)
-            bats[i] = {g = g, wl = wl, wr = wr, x = rand(0, W), y = rand(8, 28), v = rand(34, 70), ph = rand(0, 6.28)}
-        end
-        -- aranha
-        local thread = mk(R, 330, 0, 1, 10, K(190, 190, 214), 0.4, 6, false, 0.5, 0)
-        local spider = grp(R, 330, 14, 10, 8, 8)
-        disc(spider, 5, 4, 5, blk, 0, 8)
-        for i = -1, 1, 2 do
-            for j = 0, 1 do mk(spider, 5 + i * 3.4, 3 + j * 2.4, 4, 1, blk, 0, 8, true) end
-        end
-        up(function(t, dt)
-            local fk = 0.82 + 0.1 * math.sin(t * 7)
-            glow.BackgroundTransparency = math.min(fk, 0.95)
-            for _, f in ipairs(fl) do f.BackgroundTransparency = 0.05 + 0.25 * (fk - 0.72) end
-            for _, b in ipairs(bats) do
-                b.x = b.x + b.v * dt
-                if b.x > W + 20 then b.x = -20; b.y = rand(8, 28) end
-                b.g.Position = UDim2.fromOffset(b.x, b.y + math.sin(t * 2 + b.ph) * 5)
-                local a = 18 + 32 * math.sin(t * 16 + b.ph)
-                b.wl.Rotation = -a; b.wr.Rotation = a
-            end
-            local sy = 14 + 7 * math.sin(t * 1.3)
-            spider.Position = UDim2.fromOffset(330, sy)
-            thread.Size = UDim2.fromOffset(1, sy)
-        end)
-    end
-
-    -- LIGHT: sol com raios girando, moinho de vento, balão, pássaros, nuvens e colinas.
-    skies.Light = K(196, 222, 252)
-    scenes.Light = function(R)
-        local sx, sy = W - 70, 18
-        disc(R, sx, sy, 46, K(255, 236, 140), 0.8, 4)
-        local rg = grp(R, sx, sy, 60, 60, 5)
-        for i = 0, 11 do
-            local a = i * math.pi / 6
-            local r = mk(rg, 30 + math.cos(a) * 21, 30 + math.sin(a) * 21, 3, 9, K(255, 214, 80), 0, 5, true)
-            r.Rotation = math.deg(a) + 90
-        end
-        disc(R, sx, sy, 24, K(255, 226, 90), 0, 6)
-        local cl = {}
-        for i = 1, 5 do
-            local w = rand(34, 60); local x, y = rand(0, W), rand(3, 20)
-            cl[i] = {g = cloud(R, x, y, w, K(255, 255, 254), 0.05 + (i % 2) * 0.1, 5), x = x, y = y, v = rand(4, 11), w = w}
-        end
-        drifter(cl)
-        disc(R, 120, H + 32, 112, K(150, 212, 140), 0, 6)
-        disc(R, 300, H + 36, 130, K(120, 196, 120), 0, 6)
-        disc(R, 470, H + 32, 110, K(140, 206, 130), 0, 6)
-        -- moinho
-        mk(R, 120, 28, 11, 16, K(250, 244, 232), 0, 7, 1)
-        tri(R, 120, 21, 14, 6, K(214, 96, 80), 8, -1)
-        mk(R, 120, 33, 3, 5, K(150, 104, 70), 0, 8)
-        local bg = grp(R, 120, 18, 34, 34, 9)
-        for k = 0, 3 do
-            local b = mk(bg, 17, 17, 3, 14, K(255, 255, 254), 0, 9, false, 0.5, 1)
-            b.Rotation = k * 90
-            mk(bg, 17, 17, 1, 14, K(210, 190, 160), 0, 9, false, 0.5, 1).Rotation = k * 90
-        end
-        disc(R, 120, 18, 4, K(120, 80, 60), 0, 10)
-        -- balão
-        local bal = grp(R, 300, 18, 20, 30, 8)
-        disc(bal, 10, 9, 17, K(236, 70, 70), 0, 8)
-        mk(bal, 10, 9, 6, 17, K(255, 255, 254), 0, 9, true)
-        mk(bal, 10, 9, 2, 17, K(236, 70, 70), 0, 9, true)
-        mk(bal, 7, 21, 1, 8, K(120, 100, 80), 0, 8).Rotation = 14
-        mk(bal, 13, 21, 1, 8, K(120, 100, 80), 0, 8).Rotation = -14
-        mk(bal, 10, 26, 6, 4, K(160, 108, 64), 0, 9, 1)
-        local bx = 300
-        -- pássaros
-        local birds = {}
-        for i = 1, 3 do
-            local g, wl, wr = bird(R, 0, 0, K(60, 72, 96), 8)
-            birds[i] = {g = g, wl = wl, wr = wr, x = rand(0, W), y = rand(8, 22), v = rand(22, 34), ph = rand(0, 6.28)}
-        end
-        up(function(t, dt)
-            rg.Rotation = t * 14
-            bx = bx + 7 * dt
-            if bx > W + 20 then bx = -20 end
-            bal.Position = UDim2.fromOffset(bx, 18 + math.sin(t * 0.9) * 3)
-            bal.Rotation = math.sin(t * 0.7) * 3
-            bg.Rotation = t * 45
-            for _, b in ipairs(birds) do
-                b.x = b.x + b.v * dt
-                if b.x > W + 14 then b.x = -14; b.y = rand(8, 22) end
-                b.g.Position = UDim2.fromOffset(b.x, b.y + math.sin(t * 1.5 + b.ph) * 3)
-                local a = 28 * math.sin(t * 9 + b.ph)
-                b.wl.Rotation = -a; b.wr.Rotation = a
-            end
-        end)
-    end
-
-    -- DARK: noite com lua crescente, skyline com janelas acendendo, estrela cadente, avião piscando.
-    skies.Dark = K(10, 12, 26)
-    scenes.Dark = function(R)
-        starfield(R, 30, K(235, 240, 255), H - 14)
-        local mx, my = W - 100, 15
-        disc(R, mx, my, 24, K(236, 240, 255), 0, 6)
-        disc(R, mx + 7, my - 2, 21, K(10, 12, 26), 0, 7)
-        local cl = {}
-        for i = 1, 3 do
-            local x = rand(0, W)
-            cl[i] = {g = mk(R, x, rand(8, 22), rand(50, 90), 5, K(36, 44, 80), 0.45, 5, true), x = x, y = rand(8, 22), v = rand(3, 8), w = 90}
-        end
-        drifter(cl)
-        -- skyline traseira (sem janelas)
-        local x = 0
-        while x < W + 10 do
-            local w, h = rand(12, 22), rand(14, 30)
-            mk(R, x + w / 2, H - h / 2, w, h, K(20, 24, 46), 0, 6)
-            x = x + w - 1
-        end
-        -- skyline frontal com janelas
-        local wins = {}
-        x = 0
-        while x < W + 10 do
-            local w, h = rand(14, 24), rand(8, 20)
-            local cx = x + w / 2
-            mk(R, cx, H - h / 2, w, h, K(14, 17, 34), 0, 7)
-            for ry = 0, math.floor((h - 4) / 5) - 1 do
-                for rx = 0, math.floor((w - 3) / 5) - 1 do
-                    if math.random() < 0.75 then
-                        wins[#wins + 1] = {f = mk(R, x + 3 + rx * 5, H - h + 3 + ry * 5, 2, 2.4, K(255, 220, 120), math.random() < 0.5 and 0.1 or 1, 8, false, 0, 0), t = rand(1, 8)}
-                    end
-                end
-            end
-            x = x + w
-        end
-        -- antena com luz
-        mk(R, 380, H - 36, 1.4, 14, K(40, 48, 80), 0, 7)
-        local beacon = disc(R, 380, H - 36, 3, K(255, 60, 60), 0, 8)
-        -- estrela cadente
-        local sh = mk(R, 0, 0, 30, 1.6, K(255, 255, 255), 0, 9, true, 1, 0.5)
-        grad(sh, NumberSequence.new(1, 0), 0)
-        sh.Rotation = 24; sh.Visible = false
-        local shT, shX, shY = rand(3, 6), 0, 0
-        up(function(t, dt)
-            for _, w in ipairs(wins) do
-                w.t = w.t - dt
-            end
-            beacon.BackgroundTransparency = 0.42 + 0.42 * math.cos(t * 4.5)
-            shT = shT - dt
-            if shT <= 0 and not sh.Visible then sh.Visible = true; shX, shY = rand(20, W - 220), rand(0, 8); shT = 0.9 end
-            if sh.Visible then
-                shT = shT - dt
-                shX = shX + 237 * dt; shY = shY + 105 * dt
-                sh.Position = UDim2.fromOffset(shX, shY)
-                if shT <= -0.1 or shY > H then sh.Visible = false; shT = rand(5, 10) end
-            end
-        end)
-    end
-
-    -- UNDERGROUND: caverna com estalactites, cristais pulsando, gotas com ondas, esporos e um mineiro com lanterna.
-    skies.Underground = K(6, 18, 26)
-    scenes.Underground = function(R)
-        local gy = H - 5
-        for i = 1, 11 do
-            local x = 14 + (i - 1) * 48 + rand(-10, 10)
-            tri(R, x, 0, rand(9, 15), rand(10, 20), K(30, 56, 70), 4, 1)
-            tri(R, x + rand(-14, 14), 0, rand(7, 11), rand(7, 13), K(22, 44, 56), 3, 1)
-            tri(R, x + 20, H, rand(9, 15), rand(8, 16), K(24, 48, 62), 4, -1)
-        end
-        mk(R, 0, gy, W, 5, K(20, 40, 52), 0, 5, false, 0, 0)
-        -- cristais
-        local cry = {}
-        for ci, cx in ipairs({120, 300, 440}) do
-            local halo = disc(R, cx, gy - 8, 36, K(60, 220, 210), 0.88, 5)
-            local parts = {}
-            for j, a in ipairs({-22, 0, 20}) do
-                local c = mk(R, cx + (j - 2) * 4, gy, 4, 10 + (j % 2) * 6, K(70, 230 - j * 14, 215), 0, 7, 1, 0.5, 1)
-                c.Rotation = a; parts[#parts + 1] = c
-            end
-            cry[ci] = {halo = halo, parts = parts, ph = ci * 1.7}
-        end
-        -- gotas
-        local drops = {}
-        for i, dx in ipairs({70, 230, 380}) do
-            local ripple = ring(R, dx, gy - 1, 4, 2, K(150, 235, 250), 1, 1, 6)
-            drops[i] = {f = disc(R, dx, 6, 3, K(150, 235, 250), 0.1, 8), r = ripple, x = dx, y = rand(6, 20), vy = 0, wait = rand(0.5, 3), rt = nil}
-        end
-        -- esporos
-        local sp = {}
-        for i = 1, 11 do
-            sp[i] = {f = disc(R, 0, 0, rand(1.6, 3), K(130, 255, 230), 0.4, 6), bx = rand(10, W - 10), by = rand(8, H - 10), sp = rand(0.5, 1.4), ph = rand(0, 6.28)}
-        end
-        -- mineiro
-        local beam = disc(R, 0, 0, 46, K(255, 240, 160), 0.9, 4)
-        local mn = grp(R, -14, gy, 14, 18, 9, 0.5, 1)
-        mk(mn, 6, 3, 9, 4, K(255, 200, 40), 0, 10, 2)
-        disc(mn, 10.5, 3.5, 3, K(255, 252, 210), 0, 11)
-        mk(mn, 6, 7, 6, 4, K(240, 190, 150), 0, 9, 1)
-        mk(mn, 6, 12, 8, 7, K(150, 100, 60), 0, 9, 1)
-        local lA = mk(mn, 4.5, 16, 3, 5, K(70, 60, 90), 0, 9, 1)
-        local lB = mk(mn, 7.5, 16, 3, 5, K(70, 60, 90), 0, 9, 1)
-        local arm = mk(mn, 9, 9, 2, 7, K(200, 160, 100), 0, 11, false, 0.5, 0)
-        mk(arm, 1, 7, 9, 2, K(190, 192, 204), 0, 11)
-        local mxp = -14
-        up(function(t, dt)
-            for _, c in ipairs(cry) do
-                local p = 0.5 + 0.5 * math.sin(t * 1.6 + c.ph)
-                c.halo.BackgroundTransparency = 0.94 - 0.1 * p
-                for _, q in ipairs(c.parts) do q.BackgroundTransparency = 0.05 + 0.25 * (1 - p) end
-            end
-            for _, d in ipairs(drops) do
-                if d.rt then
-                    d.rt = d.rt + dt
-                    local u = d.rt / 0.8
-                    if u >= 1 then d.rt = nil; d.r.BackgroundTransparency = 1; d.r:FindFirstChildOfClass("UIStroke").Transparency = 1
-                    else
-                        d.r.Size = UDim2.fromOffset(4 + 18 * u, 2 + 5 * u)
-                        d.r:FindFirstChildOfClass("UIStroke").Transparency = 0.2 + 0.8 * u
-                    end
-                end
-                if d.wait > 0 then d.wait = d.wait - dt; d.f.Visible = false; d.y = 6; d.vy = 0
-                else
-                    d.f.Visible = true
-                    d.vy = d.vy + 130 * dt; d.y = d.y + d.vy * dt
-                    if d.y >= gy - 2 then d.wait = rand(1.2, 3.5); d.rt = 0; d.f.Visible = false end
-                    d.f.Position = UDim2.fromOffset(d.x, d.y)
-                end
-            end
-            for _, s in ipairs(sp) do
-                s.f.Position = UDim2.fromOffset(s.bx + math.sin(t * s.sp + s.ph) * 14, s.by + math.sin(t * s.sp * 1.3 + s.ph) * 6)
-                s.f.BackgroundTransparency = 0.25 + 0.6 * (0.5 + 0.5 * math.sin(t * 2 + s.ph))
-            end
-            mxp = mxp + 22 * dt
-            if mxp > W + 40 then mxp = -14 end
-            local step = math.sin(t * 9)
-            mn.Position = UDim2.fromOffset(mxp, gy - math.abs(step) * 1)
-            lA.Position = UDim2.fromOffset(4.5 + step * 1.6, 16); lB.Position = UDim2.fromOffset(7.5 - step * 1.6, 16)
-            arm.Rotation = 20 + 50 * math.sin(t * 4.5)
-            beam.Position = UDim2.fromOffset(mxp + 16, gy - 12)
-            beam.BackgroundTransparency = 0.9 + 0.03 * math.sin(t * 10)
-        end)
-        -- 5 mineradores andando da esquerda pra direita: corpo com balanco, passada com braco oposto, lanterna
-        local cl = {K(224, 120, 46), K(48, 152, 162), K(150, 102, 62), K(124, 84, 164), K(196, 70, 80)}
-        local S = 1.45
-        local crew = {}
-        for i = 1, 5 do
-            local g = grp(R, 0, gy, 12 * S, 17 * S, 9, 0.5, 1)
-            local cloth = cl[i]
-            local dark = Color3.new(cloth.R * 0.72, cloth.G * 0.72, cloth.B * 0.72)
-            local pants = K(52, 62, 92)
-            local function Q(cx, cy, w, h, c, tr, round, z, ax, ay) return mk(g, cx * S, cy * S, w * S, h * S, c, tr or 0, z or 10, round, ax, ay) end
-            local legB = Q(5.2, 10, 2.4, 6.5, Color3.new(pants.R * 0.75, pants.G * 0.75, pants.B * 0.75), 0, 1, 9, 0.5, 0)
-            local armB = Q(4.4, 6, 1.6, 6, dark, 0, 1, 9, 0.5, 0)
-            Q(6, 8, 5, 7, cloth, 0, 1.5, 10)
-            local legF = Q(6.8, 10, 2.4, 6.5, pants, 0, 1, 10, 0.5, 0)
-            Q(7.6, 3, 1.4, 1.4, K(255, 252, 226), 0, true, 11)
-            Q(6.4, 3.8, 4.2, 4.2, K(236, 188, 150), 0, true, 10)
-            Q(6.4, 2.2, 5, 2.2, K(255, 200, 40), 0, 1, 11)
-            local armF = Q(7.6, 6, 1.6, 6, cloth, 0, 1, 11, 0.5, 0)
-            local beam = Q(17, 3.4, 15, 4, K(255, 238, 176), 0.7, false, 8)
-            grad(beam, NumberSequence.new(0.5, 1), 0)
-            crew[i] = {g = g, legB = legB, legF = legF, armB = armB, armF = armF, x0 = i * 96, v = 17 + i * 3, ph = rand(0, 6)}
-        end
-        up(function(t, dt)
-            for _, c in ipairs(crew) do
-                local x = ((c.x0 + t * c.v) % (W + 80)) - 40
-                local sw = math.sin(t * c.v * 0.2 + c.ph)
-                c.g.Position = UDim2.fromOffset(x, gy - math.abs(sw) * 1.2 * S)
-                c.g.Rotation = 2 + sw * 1.5
-                c.legF.Rotation = sw * 32; c.legB.Rotation = -sw * 32
-                c.armF.Rotation = -sw * 26; c.armB.Rotation = sw * 26
-            end
-        end)
-    end
-
-    -- CASTLE: castelo pequeno com janelas acesas, rei no topo acenando, soldadinhos marchando até o portão, tochas, bandeiras.
-    -- PRAIA ECLYPSE: eclipse sobre o mar ao entardecer, aviao com luzes cruzando o ceu, plateia na areia olhando pra cima.
-    skies["Praia Eclypse"] = K(22, 12, 44)
-    scenes["Praia Eclypse"] = function(R)
-        local hy, ecx, ecy = 26, 332, 13
-        local orange = K(255, 128, 58)
-        local pcol = K(14, 8, 22)
-        local gl = mk(R, W / 2, hy - 9, W, 22, orange, 0, 3, false)
-        grad(gl, NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.8, 0.82), NumberSequenceKeypoint.new(1, 0.6)}), 90)
-        starfield(R, 20, K(255, 238, 224), hy - 6)
-        -- eclipse
-        local h1 = disc(R, ecx, ecy, 54, orange, 0.93, 4)
-        local h2 = disc(R, ecx, ecy, 34, orange, 0.84, 5)
-        local rays = {}
-        for i = 1, 14 do
-            local a = (i - 1) * math.pi * 2 / 14
-            local len = 7 + (i % 3) * 4
-            rays[i] = mk(R, ecx + math.cos(a) * (10 + len / 2), ecy + math.sin(a) * (10 + len / 2), 1.4, len, K(255, 190, 110), 0.6, 6, true)
-            rays[i].Rotation = math.deg(a) + 90
-        end
-        disc(R, ecx, ecy, 16, K(255, 232, 178), 0, 7)
-        local spark = disc(R, ecx, ecy, 4, K(255, 255, 248), 1, 9)
-        local moon = disc(R, ecx - 36, ecy, 17.6, K(5, 3, 8), 0, 8)
-        -- mar
-        mk(R, 0, hy, W, 5, K(110, 52, 86), 0, 9, false, 0, 0)
-        mk(R, 0, hy + 5, W, 9, K(34, 24, 66), 0, 9, false, 0, 0)
-        mk(R, 0, hy, W, 1, orange, 0.5, 10, false, 0, 0)
-        local refl = {}
-        for i = 1, 5 do refl[i] = mk(R, ecx, hy + 1.5 + i * 2.4, 6 + i * 6, 1.3, K(255, 176, 100), 0.45, 11, true) end
-        -- areia e espuma
-        mk(R, 0, 37, W, 7, K(74, 42, 66), 0, 12, false, 0, 0)
-        local foam = mk(R, W / 2, 36.5, W, 1.4, K(255, 236, 226), 0.4, 13, false)
-        -- palmeiras
-        local palms = {}
-        for pi2, px2 in ipairs({176, 492}) do
-            local pg = grp(R, px2, 43, 30, 30, 14, 0.5, 1)
-            mk(pg, 15, 19, 2.4, 22, pcol, 0, 14, 1)
-            local fr2 = {}
-            for i, a in ipairs({-50, -18, 14, 46}) do
-                fr2[#fr2 + 1] = {f = mk(pg, 15, 8, 14, 2, pcol, 0, 14, 1, 0, 0.5), a = a, ph = i}
-                fr2[#fr2 + 1] = {f = mk(pg, 15, 8, 14, 2, pcol, 0, 14, 1, 1, 0.5), a = -a, ph = i + 4}
-            end
-            palms[pi2] = {g = pg, fr = fr2, ph = pi2 * 2}
-        end
-        -- plateia
-        local folk = {}
-        for i, fx in ipairs({196, 220, 244, 266, 286, 304, 324, 344, 366, 390, 412, 438, 466}) do
-            local sc = 0.85 + (i % 3) * 0.12
-            local g = grp(R, fx, 43.5, 8 * sc, 13 * sc, 15, 0.5, 1)
-            disc(g, 4 * sc, 2 * sc, 3.6 * sc, pcol, 0, 15)
-            mk(g, 4 * sc, 7 * sc, 4.2 * sc, 6 * sc, pcol, 0, 15, 1)
-            local aL = mk(g, 1.2 * sc, 4.6 * sc, 1.3 * sc, 5 * sc, pcol, 0, 15, false, 0.5, 0)
-            local aR = mk(g, 6.8 * sc, 4.6 * sc, 1.3 * sc, 5 * sc, pcol, 0, 15, false, 0.5, 0)
-            mk(g, 3 * sc, 11 * sc, 1.5 * sc, 4 * sc, pcol, 0, 15)
-            mk(g, 5 * sc, 11 * sc, 1.5 * sc, 4 * sc, pcol, 0, 15)
-            folk[i] = {g = g, aL = aL, aR = aR, x = fx, ph = rand(0, 6), kind = i % 4}
-        end
-        up(function(t, dt)
-            -- lua cruzando o sol (a totalidade escurece o ceu e acende a coroa)
-            local u = ((t % 20) / 20) * 2 - 1
-            local mx = ecx + 40 * (0.55 * u + 0.45 * u * u * u)
-            local dx = mx - ecx
-            local cover = math.clamp((16.8 - math.abs(dx)) / 16, 0, 1)
-            moon.Position = UDim2.fromOffset(mx, ecy)
-            h1.BackgroundTransparency = math.clamp(0.95 - 0.07 * (1 - cover) - 0.2 * cover ^ 3, 0, 1)
-            h2.BackgroundTransparency = math.clamp(0.86 - 0.06 * (1 - cover) - 0.25 * cover ^ 3, 0, 1)
-            for i, r in ipairs(rays) do r.BackgroundTransparency = math.clamp(0.85 - 0.6 * cover + 0.1 * math.sin(t * 3 + i), 0, 1) end
-            local sp = math.max(0, 1 - math.abs(cover - 0.93) / 0.07)
-            spark.Position = UDim2.fromOffset(ecx + ((dx < 0) and 7.4 or -7.4), ecy - 1.5)
-            spark.BackgroundTransparency = 1 - sp
-            for i, r in ipairs(refl) do
-                r.Position = UDim2.fromOffset(ecx + math.sin(t * 2 + i * 1.7) * (0.6 + i * 0.3), hy + 1.5 + i * 2.4)
-                r.BackgroundTransparency = math.clamp(0.4 + i * 0.03 + 0.25 * cover + 0.2 * math.sin(t * 3 + i * 2) ^ 2, 0, 1)
-            end
-            foam.Position = UDim2.fromOffset(W / 2, 36.4 + math.sin(t * 0.9) * 0.9)
-            for _, pm in ipairs(palms) do
-                pm.g.Rotation = math.sin(t * 0.6 + pm.ph) * 2
-                for _, fd in ipairs(pm.fr) do fd.f.Rotation = fd.a + math.sin(t * 1.7 + fd.ph) * 3 end
-            end
-            -- plateia olhando o eclipse
-            for _, q in ipairs(folk) do
-                local sw = math.sin(t * 1.5 + q.ph)
-                local aL, aR = sw * 4, -sw * 4
-                local lift = 0
-                if q.kind == 0 then
-                    if q.x < ecx then aR = -(138 + 6 * sw) else aL = 138 + 6 * sw end
-                elseif q.kind == 2 and cover > 0.55 then
-                    aL = 150 + 14 * math.sin(t * 7 + q.ph); aR = -(150 + 14 * math.sin(t * 7 + q.ph + 1))
-                    lift = math.abs(math.sin(t * 5 + q.ph)) * 1.5
-                end
-                q.aL.Rotation = aL; q.aR.Rotation = aR
-                q.g.Position = UDim2.fromOffset(q.x, 43.5 - lift)
-            end
-        end)
-    end
-
-    skies.Castle = K(34, 22, 24)
-    scenes.Castle = function(R)
-        local gy = H - 6
-        local cx = 340
-        local glow = disc(R, cx, H + 26, 190, K(255, 100, 40), 0.86, 3)
-        for _, m in ipairs({{60, 96}, {210, 110}, {470, 100}}) do disc(R, m[1], H + 28, m[2], K(46, 32, 34), 0, 4) end
-        rising(R, 14, K(255, 120, 30), K(255, 200, 70), 8, 22, 1.5, 3, 5)
-        mk(R, 0, gy, W, 6, K(30, 22, 24), 0, 6, false, 0, 0)
-        local stone, stoneD = K(120, 106, 100), K(100, 88, 84)
-        -- torres laterais
-        local flags = {}
-        for _, tx in ipairs({cx - 27, cx + 27}) do
-            mk(R, tx, gy - 13, 12, 26, stoneD, 0, 6)
-            for i = 0, 3 do mk(R, tx - 4.5 + i * 3, gy - 27, 2.4, 3, stoneD, 0, 6) end
-            tri(R, tx, gy - 28, 16, 9, K(170, 40, 44), 7, -1)
-            mk(R, tx, gy - 37, 1, 7, K(210, 210, 214), 0, 7, false, 0.5, 0.5)
-            local fl = {}
-            for i = 0, 3 do fl[i + 1] = mk(R, tx + 1.5 + i * 2.6, gy - 39, 2.8, 4, i % 2 == 0 and K(255, 210, 60) or K(220, 50, 56), 0, 7, false, 0, 0) end
-            flags[#flags + 1] = {fl = fl, y = gy - 40, ph = tx}
-        end
-        -- corpo principal
-        mk(R, cx, gy - 9, 40, 18, stone, 0, 7)
-        for _, mx in ipairs({-18, -11, 11, 18}) do mk(R, cx + mx, gy - 20, 5, 4, stone, 0, 7) end
-        -- janelas
-        local wins = {}
-        for _, wx in ipairs({-11, 11}) do
-            wins[#wins + 1] = mk(R, cx + wx, gy - 11, 4, 6, K(255, 190, 80), 0, 8)
-            wins[#wins + 1] = disc(R, cx + wx, gy - 14, 4, K(255, 190, 80), 0, 8)
-        end
-        for _, tx in ipairs({cx - 27, cx + 27}) do wins[#wins + 1] = mk(R, tx, gy - 17, 3, 5, K(255, 190, 80), 0, 8) end
-        -- portão
-        mk(R, cx, gy - 5, 10, 10, K(16, 9, 11), 0, 8)
-        disc(R, cx, gy - 10, 10, K(16, 9, 11), 0, 8)
-        for i = -1, 1 do mk(R, cx + i * 3, gy - 6, 1, 11, K(80, 70, 66), 0, 9) end
-        -- tochas
-        local torch = {}
-        for _, tx in ipairs({cx - 11, cx + 11}) do
-            mk(R, tx, gy - 4, 2, 7, K(90, 60, 36), 0, 8)
-            local halo = disc(R, tx, gy - 9, 14, K(255, 140, 40), 0.82, 8)
-            local flame = disc(R, tx, gy - 9, 4, K(255, 190, 60), 0, 9)
-            torch[#torch + 1] = {halo = halo, flame = flame, x = tx, ph = tx}
-        end
-        -- rei
-        local kg = grp(R, cx, gy - 17, 12, 17, 10, 0.5, 1)
-        local skin, robe = K(245, 205, 165), K(80, 50, 150)
-        local cape = mk(kg, 6, 11, 11, 9, K(190, 30, 40), 0, 10, 1)
-        mk(kg, 6, 11.5, 6, 8, robe, 0, 11)
-        disc(kg, 6, 6, 6.5, skin, 0, 12)
-        mk(kg, 6, 8.6, 4, 2, K(230, 230, 236), 0, 12, 1)
-        mk(kg, 6, 3, 8, 2, K(255, 210, 50), 0, 13)
-        for _, px in ipairs({2.8, 6, 9.2}) do mk(kg, px, 1.4, 1.8, 2.6, K(255, 210, 50), 0, 13) end
-        local kArm = mk(kg, 9.5, 8.5, 2, 6, robe, 0, 12, false, 0.5, 0)
-        disc(kArm, 1, 6.5, 3.2, skin, 0, 12)
-        -- soldadinhos
-        local sol = {}
-        for i = 1, 4 do
-            local g = grp(R, 0, gy, 10, 17, 9, 0.5, 1)
-            mk(g, 5, 2.5, 6, 4, K(150, 156, 170), 0, 11, 1)
-            mk(g, 5, 0.8, 1.6, 3, K(220, 50, 56), 0, 11)
-            mk(g, 5, 5.6, 5, 3, K(240, 190, 150), 0, 10, 1)
-            mk(g, 5, 10, 7, 7, K(60, 90, 200), 0, 10, 1)
-            local la = mk(g, 3.8, 15, 2.6, 4, K(60, 50, 70), 0, 10)
-            local lb = mk(g, 6.4, 15, 2.6, 4, K(60, 50, 70), 0, 10)
-            mk(g, 8.6, 9, 1, 17, K(190, 160, 100), 0, 10, false, 0.5, 1)
-            mk(g, 8.6, -1, 2, 3, K(214, 214, 224), 0, 11, 1)
-            mk(g, 2.4, 10, 4, 6, K(180, 40, 40), 0, 12, 2)
-            sol[i] = {g = g, la = la, lb = lb, i = i}
-        end
-        local L = cx + 36
-        up(function(t, dt)
-            glow.BackgroundTransparency = 0.86 + 0.04 * math.sin(t * 2.2)
-            for _, w in ipairs(wins) do w.BackgroundTransparency = 0.04 + 0.2 * math.abs(math.sin(t * 5 + w.Position.X.Offset)) * (math.random() < 0.04 and 1.8 or 1) end
-            for _, f in ipairs(flags) do
-                for i, s in ipairs(f.fl) do s.Position = UDim2.fromOffset(s.Position.X.Offset, f.y + math.sin(t * 7 + i * 0.9 + f.ph) * 1.4) end
-            end
-            for _, tc in ipairs(torch) do
-                local fk = math.sin(t * 13 + tc.ph) * 0.5 + 0.5
-                tc.halo.BackgroundTransparency = 0.78 + 0.1 * fk
-                tc.flame.Size = UDim2.fromOffset(3.4 + 1.6 * fk, 4 + 2.4 * fk)
-                tc.flame.Position = UDim2.fromOffset(tc.x + math.sin(t * 9 + tc.ph) * 0.6, gy - 9 - fk)
-            end
-            kg.Position = UDim2.fromOffset(cx, gy - 17 + math.sin(t * 2.4) * 0.6)
-            kArm.Rotation = -135 + 20 * math.sin(t * 7)
-            cape.Rotation = math.sin(t * 3) * 3
-            for _, s in ipairs(sol) do
-                local x = (t * 26 - s.i * 18) % L - 14
-                s.g.Visible = x < cx - 8
-                local st = math.sin(t * 9)
-                s.g.Position = UDim2.fromOffset(x, gy - math.abs(st) * 1.2)
-                s.la.Position = UDim2.fromOffset(3.8 + st * 1.4, 15); s.lb.Position = UDim2.fromOffset(6.4 - st * 1.4, 15)
-            end
-        end)
-    end
-
-    -- GHOST HOUSE: mansão assombrada com janelas piscando, fantasmas flutuando, névoa, relâmpago e fumaça na chaminé.
-    skies["Ghost House"] = K(20, 22, 44)
-    scenes["Ghost House"] = function(R)
-        local gy = H - 5
-        starfield(R, 14, K(220, 224, 255), 20)
-        disc(R, 70, 16, 48, K(200, 200, 255), 0.9, 4)
-        disc(R, 70, 16, 24, K(236, 238, 255), 0.04, 5)
-        local cl = {}
-        for i = 1, 3 do
-            local x = rand(0, W)
-            cl[i] = {g = mk(R, x, rand(6, 20), rand(50, 90), 5, K(34, 36, 66), 0.35, 6, true), x = x, y = rand(6, 20), v = rand(4, 9), w = 90}
-        end
-        drifter(cl)
-        local cx = 340
-        local wall, roof = K(26, 24, 54), K(16, 14, 38)
-        mk(R, cx - 30, gy - 15, 14, 30, wall, 0, 7)
-        tri(R, cx - 30, gy - 30, 18, 12, roof, 8, -1)
-        mk(R, cx + 33, gy - 13, 12, 26, wall, 0, 7)
-        tri(R, cx + 33, gy - 26, 16, 11, roof, 8, -1)
-        mk(R, cx, gy - 10, 54, 20, wall, 0, 7)
-        tri(R, cx, gy - 20, 60, 10, roof, 8, -1)
-        mk(R, cx + 16, gy - 27, 4, 9, roof, 0, 7)
-        mk(R, 0, gy, W, 5, K(10, 10, 24), 0, 7, false, 0, 0)
-        mk(R, cx, gy - 5, 6, 9, K(10, 8, 22), 0, 9, 1)
-        local wins = {}
-        local spots = {{cx - 30, gy - 22}, {cx - 30, gy - 12}, {cx + 33, gy - 18}, {cx - 14, gy - 12}, {cx + 14, gy - 12}, {cx - 3, gy - 15}, {cx + 5, gy - 15}}
-        for i, p in ipairs(spots) do
-            wins[i] = {f = mk(R, p[1], p[2], 4, 5.5, K(255, 230, 120), 0, 9), t = rand(0.5, 4), on = true, g = i % 3 == 0}
-            if wins[i].g then wins[i].f.BackgroundColor3 = K(140, 255, 160) end
-        end
-        -- fumaça
-        local smoke = {}
-        for i = 1, 5 do smoke[i] = {f = disc(R, cx + 16, gy - 28, 4, K(190, 190, 230), 0.6, 8), u = i / 5} end
-        -- fantasmas
-        local gh = {}
-        for i = 1, 3 do
-            local g = grp(R, 0, 0, 14, 20, 12)
-            local parts = {}
-            local white = K(240, 240, 255)
-            parts[#parts + 1] = disc(g, 7, 7, 13, white, 0.05, 12)
-            parts[#parts + 1] = mk(g, 7, 13, 13, 9, white, 0.05, 12)
-            for _, sx in ipairs({3, 7, 11}) do parts[#parts + 1] = disc(g, sx, 17.5, 4.6, white, 0.05, 12) end
-            disc(g, 5, 7, 2.4, K(30, 20, 60), 0, 13); disc(g, 9, 7, 2.4, K(30, 20, 60), 0, 13); disc(g, 7, 10.5, 2.2, K(30, 20, 60), 0, 13)
-            gh[i] = {g = g, parts = parts, bx = 60 + i * 120 + rand(-20, 20), by = rand(14, 24), ph = rand(0, 6.28)}
-        end
-        -- névoa
-        local fog = {}
-        for i = 1, 4 do
-            local x = rand(0, W)
-            local fy = H - 4 - i * 3
-            local bw = 150 + i * 20
-            fog[i] = {g = mk(R, x, fy, bw, 9, K(170, 170, 230), 0, 13, true), x = x, y = fy, v = rand(4, 10), w = bw}
-            grad(fog[i].g, NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 1)}), 0)
-        end
-        drifter(fog)
-        -- lapides de tamanhos diferentes, com brilho verde na epitafia
-        for i, sx in ipairs({24, 56, 210, 270}) do
-            local sh = 8 + (i % 2) * 4
-            mk(R, sx, gy - sh / 2, 7, sh, K(50, 48, 84), 0, 7, i % 2 == 0)
-            mk(R, sx, gy - sh + 3, 2, 2, K(150, 255, 190), 0.3, 8, true)
-        end
-        -- relâmpago
-        up(function(t, dt)
-            for _, w in ipairs(wins) do
-                w.t = w.t - dt
-            end
-            for _, s in ipairs(smoke) do
-                s.u = s.u + dt * 0.25; if s.u > 1 then s.u = 0 end
-                s.f.Position = UDim2.fromOffset(cx + 16 + s.u * 14 + math.sin(t * 2 + s.u * 6) * 2, gy - 28 - s.u * 16)
-                s.f.Size = UDim2.fromOffset(3 + s.u * 9, 3 + s.u * 9)
-                s.f.BackgroundTransparency = 0.5 + s.u * 0.5
-            end
-            for _, g in ipairs(gh) do
-                local a = math.clamp(0.5 + 0.9 * math.sin(t * 0.7 + g.ph), 0, 1)
-                g.g.Position = UDim2.fromOffset(g.bx + 40 * math.sin(t * 0.4 + g.ph), g.by + 5 * math.sin(t * 1.2 + g.ph))
-                for _, p in ipairs(g.parts) do p.BackgroundTransparency = 0.05 + 0.95 * (1 - a) end
-            end
-        end)
-    end
-
-    -- STAR ROAD: estrada arco-íris ondulando, foguete voando, planeta com anel e lua, cometas e estrelas colecionáveis.
-    skies["Star Road"] = K(10, 6, 34)
-    scenes["Star Road"] = function(R)
-        starfield(R, 32, K(255, 255, 255), H - 14)
-        disc(R, 170, 12, 96, K(120, 60, 200), 0.92, 3)
-        disc(R, 430, 22, 80, K(60, 90, 220), 0.92, 3)
-        -- planeta com anel e lua
-        local px, py = 80, 17
-        local rg = ring(R, px, py, 56, 12, K(230, 200, 255), 2, 0.2, 5); rg.Rotation = -22
-        disc(R, px, py, 24, K(255, 176, 64), 0, 6)
-        mk(R, px, py - 4, 20, 3, K(224, 120, 40), 0.25, 7, true).Rotation = -22
-        mk(R, px, py + 3, 20, 3, K(224, 120, 40), 0.25, 7, true).Rotation = -22
-        local moon = disc(R, px, py, 5, K(220, 220, 240), 0, 4)
-        -- cometas
-        local comets = {}
-        for i = 1, 2 do
-            local g = grp(R, 0, 0, 30, 4, 8)
-            local tail = mk(g, 15, 2, 28, 2, K(200, 230, 255), 0, 8, true)
-            grad(tail, NumberSequence.new(0, 1), 0)
-            disc(g, 2, 2, 4, K(255, 255, 255), 0, 9)
-            g.Rotation = -25
-            comets[i] = {g = g, x = 0, y = 0, wait = rand(1, 6) + i * 3, live = false}
-        end
-        -- estrelas colecionáveis
-        local stars = {}
-        for i = 1, 4 do
-            local g = grp(R, 120 + i * 80, 14 + (i % 2) * 6, 11, 11, 8)
-            local c = K(255, 214, 64)
-            mk(g, 5.5, 5.5, 3, 11, c, 0, 8, true); mk(g, 5.5, 5.5, 11, 3, c, 0, 8, true)
-            local d1 = mk(g, 5.5, 5.5, 2, 8, c, 0.1, 8, true); d1.Rotation = 45
-            local d2 = mk(g, 5.5, 5.5, 2, 8, c, 0.1, 8, true); d2.Rotation = -45
-            stars[i] = {g = g, x = 120 + i * 80, y = 14 + (i % 2) * 6, ph = i}
-        end
-        -- estrada arco-íris
-        local cols = {}
-        local seq = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, K(255, 60, 70)), ColorSequenceKeypoint.new(0.17, K(255, 150, 40)),
-            ColorSequenceKeypoint.new(0.34, K(255, 230, 60)), ColorSequenceKeypoint.new(0.5, K(70, 230, 110)),
-            ColorSequenceKeypoint.new(0.67, K(60, 200, 255)), ColorSequenceKeypoint.new(0.84, K(90, 100, 255)),
-            ColorSequenceKeypoint.new(1, K(200, 90, 255)),
-        })
-        for i = 0, 43 do
-            local f = mk(R, i * 12 + 6, H - 8, 12.6, 10, Color3.new(1, 1, 1), 0, 6)
-            local g = Instance.new("UIGradient"); g.Color = seq; g.Rotation = 90; g.Parent = f
-            cols[#cols + 1] = {f = f, x = i * 12 + 6}
-        end
-        -- foguete
-        local rk = grp(R, -30, 14, 28, 12, 10)
-        local f1 = disc(rk, 4, 6, 7, K(255, 200, 60), 0.1, 9)
-        local f2 = disc(rk, 0, 6, 5, K(255, 110, 40), 0.1, 9)
-        mk(rk, 14, 6, 16, 7, K(245, 245, 255), 0, 10, 3)
-        mk(rk, 22, 6, 7, 7, K(255, 70, 90), 0, 10, true)
-        disc(rk, 13, 5.5, 4, K(80, 200, 255), 0, 11)
-        mk(rk, 8, 10.5, 6, 3, K(255, 70, 90), 0, 9, 1)
-        mk(rk, 8, 1.5, 6, 3, K(255, 70, 90), 0, 9, 1)
-        local rx = -30
-        up(function(t, dt)
-            for _, c in ipairs(cols) do
-                c.f.Position = UDim2.fromOffset(c.x, H - 8 + 3 * math.sin(t * 2 + c.x * 0.025))
-            end
-            rx = rx + 55 * dt
-            if rx > W + 30 then rx = -30 end
-            local ry = 15 + 7 * math.sin(t * 2 + rx * 0.01)
-            rk.Position = UDim2.fromOffset(rx, ry)
-            rk.Rotation = 10 * math.cos(t * 2 + rx * 0.01)
-            local fk = 0.5 + 0.5 * math.sin(t * 30)
-            f1.Size = UDim2.fromOffset(5 + 3 * fk, 5 + 2 * fk); f2.Size = UDim2.fromOffset(3 + 3 * (1 - fk), 3 + 2 * (1 - fk))
-            local a = t * 0.9
-            moon.Position = UDim2.fromOffset(px + math.cos(a) * 28, py + math.sin(a) * 8)
-            moon.ZIndex = math.sin(a) > 0 and 8 or 4
-            for _, s in ipairs(stars) do
-                s.g.Rotation = t * 50 + s.ph * 20
-                s.g.Position = UDim2.fromOffset(s.x, s.y + math.sin(t * 2 + s.ph) * 2)
-            end
-            for _, c in ipairs(comets) do
-                if c.live then
-                    c.x = c.x - 190 * dt; c.y = c.y + 88 * dt
-                    c.g.Position = UDim2.fromOffset(c.x, c.y)
-                    if c.x < -30 or c.y > H then c.live = false; c.g.Visible = false; c.wait = rand(4, 9) end
-                else
-                    c.wait = c.wait - dt
-                    if c.wait <= 0 then c.live = true; c.g.Visible = true; c.x = rand(W * 0.5, W + 20); c.y = rand(-8, 6) end
-                    c.g.Visible = c.live
-                end
-            end
-        end)
-    end
-
-    -- DESERT: sol quente, pirâmides, caravana de camelos andando, cacto balançando, bola de feno rolando, areia ao vento.
-    skies.Desert = K(240, 196, 120)
-    scenes.Desert = function(R)
-        local gy = H - 6
-        local sh1 = disc(R, 70, 17, 64, K(255, 230, 140), 0.85, 3)
-        local sh2 = disc(R, 70, 17, 46, K(255, 226, 120), 0.7, 3)
-        disc(R, 70, 17, 26, K(255, 246, 196), 0, 4)
-        disc(R, 150, H + 54, 160, K(224, 172, 98), 0, 4)
-        disc(R, 430, H + 56, 170, K(220, 166, 92), 0, 4)
-        -- pirâmides (lado claro / lado sombra)
-        local function pyramid(cx, baseY, w, h)
-            local n = math.floor(h / 2)
-            for i = 0, n - 1 do
-                local ww = w * (1 - i / n)
-                mk(R, cx - ww / 4, baseY - i * 2 - 1, ww / 2 + 0.6, 2.4, K(226, 174, 104), 0, 5)
-                mk(R, cx + ww / 4, baseY - i * 2 - 1, ww / 2 + 0.6, 2.4, K(190, 138, 76), 0, 5)
-            end
-        end
-        pyramid(210, gy, 46, 22)
-        pyramid(250, gy, 28, 14)
-        disc(R, 60, H + 46, 150, K(206, 150, 84), 0, 6)
-        disc(R, 300, H + 50, 160, K(204, 146, 80), 0, 6)
-        disc(R, 490, H + 48, 140, K(206, 150, 84), 0, 6)
-        mk(R, 0, gy + 1, W, 5, K(190, 136, 74), 0, 7, false, 0, 0)
-        -- cacto
-        local cg = grp(R, 400, gy + 1, 16, 24, 8, 0.5, 1)
-        local gr = K(70, 140, 70)
-        mk(cg, 8, 13, 4, 22, gr, 0, 8, 2)
-        mk(cg, 4, 13, 5, 3, gr, 0, 8, 1); mk(cg, 2.6, 9, 3, 9, gr, 0, 8, 2)
-        mk(cg, 12, 11, 5, 3, gr, 0, 8, 1); mk(cg, 13.4, 7, 3, 9, gr, 0, 8, 2)
-        disc(cg, 8, 2.4, 3.4, K(255, 120, 170), 0, 9)
-        -- camelos
-        local cam = {}
-        for i = 1, 2 do
-            local g = grp(R, 0, gy + 1, 36, 26, 9, 0.5, 1)
-            local fur, furD = K(176, 124, 72), K(150, 104, 60)
-            local tail = mk(g, 4, 9, 1.6, 7, K(120, 80, 44), 0, 9, false, 0.5, 0)
-            local legs = {}
-            for j, lx in ipairs({10, 13, 20, 23}) do legs[j] = mk(g, lx, 16, 2.6, 9, furD, 0, 8, false, 0.5, 0) end
-            mk(g, 16, 13, 19, 8, fur, 0, 9, 3)
-            disc(g, 15, 8, 8, fur, 0, 9)
-            local neck = mk(g, 25, 9, 3, 12, fur, 0, 9, 1); neck.Rotation = 24
-            mk(g, 29, 3.5, 8, 4, fur, 0, 9, 2)
-            mk(g, 27, 1.5, 1.6, 2.4, furD, 0, 9)
-            mk(g, 15, 10, 10, 2, K(190, 50, 60), 0, 10)
-            cam[i] = {g = g, legs = legs, tail = tail, ph = i * 1.4, off = i * 50}
-        end
-        -- bola de feno
-        local tw = grp(R, 0, 0, 12, 12, 9)
-        ring(tw, 6, 6, 10, 10, K(150, 110, 60), 1.4, 0.1, 9)
-        mk(tw, 6, 6, 9, 1.2, K(150, 110, 60), 0.1, 9, true)
-        mk(tw, 6, 6, 1.2, 9, K(150, 110, 60), 0.1, 9, true)
-        local twx = W + 20
-        -- vento
-        local wind = {}
-        for i = 1, 9 do
-            wind[i] = {f = mk(R, 0, 0, rand(20, 46), 1, K(255, 240, 210), 0.55, 8, true), x = rand(0, W), y = rand(4, H - 10), v = rand(50, 110)}
-        end
-        -- urubus
-        local vult = {}
-        for i = 1, 2 do
-            local g, wl, wr = bird(R, 0, 0, K(70, 50, 40), 8)
-            vult[i] = {g = g, wl = wl, wr = wr, x = rand(100, W), y = rand(6, 14), v = rand(14, 22), ph = rand(0, 6.28)}
-        end
-        up(function(t, dt)
-            sh1.BackgroundTransparency = 0.85 + 0.05 * math.sin(t * 1.1)
-            sh2.BackgroundTransparency = 0.7 + 0.06 * math.sin(t * 1.1 + 1)
-            cg.Rotation = math.sin(t * 1.3) * 2
-            for _, c in ipairs(cam) do
-                local x = (t * 14 + c.off) % (W + 120) - 40
-                local st = t * 5 + c.ph
-                c.g.Position = UDim2.fromOffset(x, gy + 1 - math.abs(math.sin(st)) * 0.8)
-                for j, l in ipairs(c.legs) do l.Rotation = 22 * math.sin(st + (j % 2) * math.pi) end
-                c.tail.Rotation = 12 * math.sin(t * 3 + c.ph)
-            end
-            twx = twx - 38 * dt
-            if twx < -20 then twx = W + 20 end
-            tw.Position = UDim2.fromOffset(twx, gy - 4 - math.abs(math.sin(t * 3)) * 5)
-            tw.Rotation = -twx * 6
-            for _, w in ipairs(wind) do
-                w.x = w.x + w.v * dt
-                if w.x > W + 30 then w.x = -30; w.y = rand(4, H - 10) end
-                w.f.Position = UDim2.fromOffset(w.x, w.y)
-            end
-            for _, v in ipairs(vult) do
-                v.x = v.x + v.v * dt
-                if v.x > W + 14 then v.x = -14 end
-                v.g.Position = UDim2.fromOffset(v.x, v.y + math.sin(t * 0.8 + v.ph) * 4)
-                local a = 12 * math.sin(t * 2 + v.ph)
-                v.wl.Rotation = -a; v.wr.Rotation = a
-            end
-        end)
-    end
-
-    -- ---------------------------------------------------------------
-    -- construção / troca de tema
-    -- ---------------------------------------------------------------
-    local function newRoot(sky)
-        local r = Instance.new("Frame")
-        r.Name = "EclypseScene"; r.BorderSizePixel = 0; r.Active = false
-        r.Position = UDim2.fromOffset(SX, SY); r.Size = UDim2.fromOffset(W, H)
-        r.BackgroundColor3 = sky; r.ClipsDescendants = true; r.ZIndex = 3
-        local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = r
-        r.Parent = TopBar
-        -- fade lateral: mistura a cena com a barra
-        for side = 0, 1 do
-            local f = Instance.new("Frame")
-            f.BorderSizePixel = 0; f.Active = false; f.ZIndex = 40
-            f.BackgroundColor3 = Theme.panel
-            f.AnchorPoint = Vector2.new(side, 0); f.Position = UDim2.new(side, 0, 0, 0)
-            f.Size = UDim2.fromOffset(36, H)
-            grad(f, NumberSequence.new(0, 1), side == 0 and 0 or 180)
-            f.Parent = r
-        end
-        return r
-    end
-
-    function ThemeFx.setTheme(name)
-        clear()
-        S.theme = name
-        local key = (type(name) == "string" and scenes[name]) and name or "Dark"
-        S.root = newRoot(skies[key])
-        S.t, S.acc = 0, 0
-        if not pcall(scenes[key], S.root) then
-            if notify then notify("Tema", "erro ao carregar animação") end
-        end
-        for i = #S.ups, 1, -1 do
-            if not pcall(S.ups[i], 0, 0) then table.remove(S.ups, i) end
-        end
-        S.conn = RunService.Heartbeat:Connect(function(dt)
-            S.acc = S.acc + dt
-            if S.acc < 1 / 30 then return end
-            local step = math.min(S.acc, 0.1); S.acc = 0
-            if not (GUI.Enabled and S.root) then return end
-            S.t = S.t + step
-            for i = #S.ups, 1, -1 do
-                if not pcall(S.ups[i], S.t, step) then table.remove(S.ups, i) end
-            end
-        end)
-    end
-
-    function ThemeFx.stop() clear(); S.theme = nil end
-    ThemeFx.destroy = ThemeFx.stop
-
-    -- Só reconstrói se o tema mudou.
-    function ThemeFx.sync()
-        local v = Prefs.set_theme
-        if type(v) ~= "string" or v == "" then v = "Dark" end
-        if v ~= S.theme or not S.root then ThemeFx.setTheme(v) end
-    end
-
-    -- Troca de tema (dropdown, autoload, config) passa sempre por EX.applyTheme.
-    do
-        local prevApply = EX.applyTheme
-        EX.applyTheme = function(...)
-            if prevApply then prevApply(...) end
-            pcall(ThemeFx.sync)
-        end
-        local prevCleanup = EX.featureCleanup
-        EX.featureCleanup = function(...)
-            pcall(ThemeFx.destroy)
-            if prevCleanup then return prevCleanup(...) end
-        end
     end
-
-    task.delay(1.2, function() pcall(ThemeFx.sync) end)
-end
-if not pcall(buildThemeScenes) then warn("[Eclypse] ThemeFx falhou ao iniciar") end
-
--- =====================================================================
--- DEVTOOLS — protegido por chave local (arquivo).
--- =====================================================================
--- DevTools: chave e senha fixas (devfinalsherowner / 0902). Mesma regra da tela de acesso da aba Dev Tools.
-EX.DevKey, EX.DevPass = "devfinalsherowner", "0902"
-EX.DevUnlocked = false
-function EX.tryUnlockDev(key, pass)
-    if key == EX.DevKey and pass == EX.DevPass then EX.DevUnlocked = true; return true end
     return false
 end
-function EX.lockDev() EX.DevUnlocked = false end
-function EX.isDevUnlocked() return EX.DevUnlocked == true end
-function EX.gateDev(fn)
-    return function(...)
-        if not EX.isDevUnlocked() then warn("[Eclypse] DevTools bloqueado. Use EX.tryUnlockDev(key, senha)."); return end
-        return fn(...)
+
+local function collectWeaponObjects(tool)
+    local out = {}
+    local function add(o)
+        if typeof(o) == "Instance" then out[#out+1]=o end
+    end
+    add(tool)
+    for _,d in ipairs(tool:GetDescendants()) do
+        if d:IsA("ModuleScript") or d:IsA("LocalScript") or d:IsA("Folder") or d:IsA("Configuration") or d:IsA("NumberValue") or d:IsA("IntValue") then
+            add(d)
+        end
+    end
+    return out
+end
+
+local WEAPON_KEYS = {
+    recoil = {"recoil","kickback","kick","camrecoil","camerarecoil","recoilforce"},
+    spread = {"spread","bloom","inaccuracy","accuracy","dispersion"},
+    reload = {"reloadtime","reload_time","reloadspeed","reload","reloadduration"},
+    firerate = {"firerate","fire_rate","cooldown","firecooldown","shotcooldown","delay","interval","timebetweenshots","rpm"},
+    ammo = {"ammo","mag","magazine","clip","bullets","maxammo","max_ammo","clipsize"},
+    auto = {"automatic","auto","fullauto","isauto"},
+}
+
+local function keyMatch(prop, list)
+    local p = prop:lower()
+    for _,k in ipairs(list) do if p == k or p:find(k,1,true) then return true end end
+    return false
+end
+
+local function safeRequire(ms)
+    if not (ms and ms:IsA("ModuleScript")) then return nil end
+    if type(Cap.require) ~= "function" then return nil end
+    local ok, mod = pcall(Cap.require, ms)
+    if ok and type(mod) == "table" then return mod end
+    return nil
+end
+
+local function patchTable(tbl, tool)
+    if type(tbl) ~= "table" then return 0 end
+    if W.cache[tbl] and (os.clock() - W.cache[tbl].t) < 2 then return 0 end
+    W.cache[tbl] = {t=os.clock()}
+    local patched = 0
+    for k,v in pairs(tbl) do
+        if type(k) == "string" then
+            local lk = k:lower()
+            local tv = type(v)
+            if get("wpn_recoil") and tv=="number" and keyMatch(k,WEAPON_KEYS.recoil) then
+                if v ~= 0 then W.origRestore[tbl]=W.origRestore[tbl] or {}; W.origRestore[tbl][k]=W.origRestore[tbl][k] or v; tbl[k]=0; patched=patched+1 end
+            elseif get("wpn_spread") and tv=="number" and keyMatch(k,WEAPON_KEYS.spread) then
+                if v ~= 0 then W.origRestore[tbl]=W.origRestore[tbl] or {}; W.origRestore[tbl][k]=W.origRestore[tbl][k] or v; tbl[k]=0; patched=patched+1 end
+            elseif get("wpn_reload") and tv=="number" and keyMatch(k,WEAPON_KEYS.reload) then
+                if v > 0.05 then W.origRestore[tbl]=W.origRestore[tbl] or {}; W.origRestore[tbl][k]=W.origRestore[tbl][k] or v; tbl[k]=0.05; patched=patched+1 end
+            elseif get("wpn_ammo") and tv=="number" and keyMatch(k,WEAPON_KEYS.ammo) then
+                if v < 9999 then W.origRestore[tbl]=W.origRestore[tbl] or {}; W.origRestore[tbl][k]=W.origRestore[tbl][k] or v; tbl[k]=9999; patched=patched+1 end
+            elseif get("wpn_cd") and tv=="number" and keyMatch(k,WEAPON_KEYS.firerate) then
+                local want = math.max(0.01, (tonumber(get("wpn_cdval")) or 50)/1000)
+                -- heurística: cooldown/delay pequeno em segundos; rpm grande
+                if lk:find("rpm") then
+                    if v < 9999 then W.origRestore[tbl]=W.origRestore[tbl] or {}; W.origRestore[tbl][k]=W.origRestore[tbl][k] or v; tbl[k]=9999; patched=patched+1 end
+                elseif v > want and v <= 10 then
+                    W.origRestore[tbl]=W.origRestore[tbl] or {}; W.origRestore[tbl][k]=W.origRestore[tbl][k] or v; tbl[k]=want; patched=patched+1
+                end
+            elseif get("wpn_rapid") and tv=="boolean" and keyMatch(k,WEAPON_KEYS.auto) then
+                if v == false then W.origRestore[tbl]=W.origRestore[tbl] or {}; W.origRestore[tbl][k]=W.origRestore[tbl][k] or v; tbl[k]=true; patched=patched+1 end
+            end
+        elseif type(v) == "table" and type(k) == "string" then
+            local lk=k:lower()
+            if lk:find("stat") or lk:find("config") or lk:find("setting") or lk:find("weapon") or lk:find("gun") then
+                patched = patched + patchTable(v, tool)
+            end
+        end
+    end
+    return patched
+end
+
+local function patchValueObject(obj)
+    if not (obj and obj.Parent) then return 0 end
+    local n = obj.Name:lower()
+    local patched = 0
+    if obj:IsA("NumberValue") or obj:IsA("IntValue") then
+        local v = obj.Value
+        if get("wpn_recoil") and keyMatch(n,WEAPON_KEYS.recoil) and v~=0 then obj.Value=0; patched=patched+1 end
+        if get("wpn_spread") and keyMatch(n,WEAPON_KEYS.spread) and v~=0 then obj.Value=0; patched=patched+1 end
+        if get("wpn_reload") and keyMatch(n,WEAPON_KEYS.reload) and v>0.05 then obj.Value=0.05; patched=patched+1 end
+        if get("wpn_ammo") and keyMatch(n,WEAPON_KEYS.ammo) and v<9999 then obj.Value=9999; patched=patched+1 end
+        if get("wpn_cd") and keyMatch(n,WEAPON_KEYS.firerate) then
+            local want = math.max(0.01,(tonumber(get("wpn_cdval")) or 50)/1000)
+            if n:find("rpm") then if v<9999 then obj.Value=9999; patched=patched+1 end
+            elseif v>want and v<=10 then obj.Value=want; patched=patched+1 end
+        end
+    elseif obj:IsA("BoolValue") and get("wpn_rapid") and keyMatch(n,WEAPON_KEYS.auto) and obj.Value==false then
+        obj.Value=true; patched=patched+1
+    end
+    return patched
+end
+
+local function scanTool(tool)
+    if not tool then return 0 end
+    local total = 0
+    for _,obj in ipairs(collectWeaponObjects(tool)) do
+        if obj:IsA("ModuleScript") then
+            local mod = safeRequire(obj)
+            if mod then total = total + patchTable(mod, tool) end
+        elseif obj:IsA("NumberValue") or obj:IsA("IntValue") or obj:IsA("BoolValue") then
+            total = total + patchValueObject(obj)
+        end
+    end
+    W.stats.scanned = W.stats.scanned + 1
+    W.stats.patched = W.stats.patched + total
+    return total
+end
+
+local function getEquippedTool()
+    local c = LocalPlayer.Character
+    if not c then return nil end
+    for _,ch in ipairs(c:GetChildren()) do if ch:IsA("Tool") then return ch end end
+    return nil
+end
+
+local function weaponPatchTick()
+    local now = os.clock()
+    if now - W.lastApply < W.applyInterval then return end
+    W.lastApply = now
+    local tool = getEquippedTool()
+    if tool and isGunTool(tool) then
+        pcall(scanTool, tool)
     end
 end
 
-EX.step(88, "Finalizing...")
-local cleaned = false
-local function cleanup()
-    if cleaned then return end
-    cleaned = true
-    -- cada etapa roda isolada: uma falha nao impede a remocao da interface
-    local function step(name, fn)
-        local ok, err = pcall(fn)
-        if not ok then warn("[Eclypse unload] " .. name .. ": " .. tostring(err)) end
-    end
-    if shared.DrxCleanup == cleanup then shared.DrxCleanup = nil end
-    Booted = false
-    step("loading", function() if EX.destroyLoading then EX.destroyLoading() end end)
-    step("flags", function() Silent.alive = false; Silent.target = nil; MouseDeltaHook.alive = false end)
-    step("renderstep", function() RunService:UnbindFromRenderStep("DrxMain") end)
-    for _, c in ipairs(Conns) do step("conn", function() c:Disconnect() end) end
-    step("mouse", function() UiMouse.setOpen(false) end)
-    step("mouse-alive", function() UiMouse.alive = false end)
-    step("fly", stopFly)
-    step("dev", function() if EX.devCleanup then EX.devCleanup() end end)
-    step("noclip", function() if EX.noclipRestore then EX.noclipRestore() end end)
-    step("weapon", restoreWeapon)
-    step("features", function() if EX.featureCleanup then EX.featureCleanup() end end)
-    for k, e in pairs(ESP) do step("esp", function() destroyESP(e) end); ESP[k] = nil end
-    step("camera", function() if HB.tp then LP.CameraMaxZoomDistance = 128; LP.CameraMinZoomDistance = 0.5 end end)
-    -- garantia final: nada de modal, overlay ou interface fica bloqueando a tela
-    step("modal", function() if UiMouse.modal then UiMouse.modal:Destroy(); UiMouse.modal = nil end end)
-    step("overlay", function() Overlay:Destroy() end)
-    step("gui", function() GUI:Destroy() end)
-    step("sweep", function()
-        for _, n in ipairs({"DrxHub", "DrxOverlay", "DrxMouseModal", "EclypseLoading"}) do
-            local a = PlayerGui:FindFirstChild(n); if a then a:Destroy() end
+local function weaponRescan()
+    local c = LocalPlayer.Character
+    if not c then return end
+    for _,ch in ipairs(c:GetChildren()) do if ch:IsA("Tool") then pcall(scanTool,ch) end end
+    local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+    if bp then for _,ch in ipairs(bp:GetChildren()) do if ch:IsA("Tool") then pcall(scanTool,ch) end end end
+end
+
+-- Hook __namecall leve: só mexe em args de disparo quando arma equipada e flag ligada
+local function installWeaponNamecallHook()
+    if W.hooks.nc then return end
+    if not (Cap.hookmetamethod and Cap.getnamecallmethod) then return end
+    W.hooks.nc = true
+    local old
+    old = Cap.hookmetamethod(game, "__namecall", function(self, ...)
+        local method = Cap.getnamecallmethod and Cap.getnamecallmethod() or ""
+        if (method == "FireServer" or method == "InvokeServer") and (get("wpn_recoil") or get("wpn_spread") or get("wpn_cd")) then
+            local tool = getEquippedTool()
+            if tool and isGunTool(tool) then
+                local args = {...}
+                local changed = false
+                for i,a in ipairs(args) do
+                    if type(a) == "number" then
+                        if get("wpn_spread") and math.abs(a) > 0 and math.abs(a) < 5 then
+                            -- não zerar tudo cegamente; só valores pequenos típicos de spread/recoil
+                        end
+                    elseif type(a) == "table" then
+                        -- patch shallow known fields in fire args
+                        for k,v in pairs(a) do
+                            if type(k)=="string" and type(v)=="number" then
+                                local lk=k:lower()
+                                if get("wpn_recoil") and (lk:find("recoil") or lk:find("kick")) then a[k]=0; changed=true end
+                                if get("wpn_spread") and (lk:find("spread") or lk:find("bloom") or lk:find("inacc")) then a[k]=0; changed=true end
+                            end
+                        end
+                        args[i]=a
+                    end
+                end
+                if changed then return old(self, table.unpack(args)) end
+            end
         end
+        return old(self, ...)
     end)
 end
-shared.DrxCleanup = cleanup
-doUnload = cleanup
-GUI.Destroying:Connect(cleanup)
-UiMouse.setOpen(GUI.Enabled)
-Booted = true
-print("[Eclypse V31] pronto | silent-hook=" .. (SilentHooks.done and tostring(Silent.hooked) or "instala ao ligar o Silent") .. " | Build=" .. GameConfig.Build)
-pcall(EX.bootV31)
-pcall(EX.bootDev)
-do
-    local L = EX.Load
-    L.target = 100; L.text = "Ready"
-    local waited = 0
-    while not L.ready and waited < 8 do waited = waited + task.wait() end
-    task.wait(0.2)
-    if L.exitFlash then pcall(L.exitFlash) end
-    task.wait(0.35)
-    if L.root then pcall(function() TweenService:Create(L.root, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {GroupTransparency = 1}):Play() end) end
-    task.wait(0.55)
-    pcall(EX.destroyLoading)
-    L.active = false
-    pcall(function() GUI.Enabled = true end)
-    task.wait(0.25)
-    if EX.revealCard then pcall(EX.revealCard) end
+pcall(installWeaponNamecallHook)
+
+
+
+local function autoShootTick()
+    if not get("wpn_auto") then return end
+    local tool = getEquippedTool()
+    if not tool or not isGunTool(tool) then return end
+    local now = os.clock()
+    W._lastAuto = W._lastAuto or 0
+    local cd = math.max(0.03, (tonumber(get("wpn_cdval")) or 50) / 1000)
+    if now - W._lastAuto < cd then return end
+    W._lastAuto = now
+    pcall(function()
+        if tool.Activate then tool:Activate() end
+    end)
+    -- também tenta remotes comuns sem spam infinito
+    for _,d in ipairs(tool:GetDescendants()) do
+        if d:IsA("RemoteEvent") then
+            local n=d.Name:lower()
+            if n:find("shoot") or n:find("fire") or n:find("bullet") then
+                pcall(function() d:FireServer() end)
+            end
+        end
+    end
+end
+
+
+RunService.Heartbeat:Connect(function()
+    pcall(weaponPatchTick)
+    pcall(autoShootTick)
+end)
+
+local Hud = {gui=nil,root=nil,list=nil,rows={},mark=nil}
+local function hudEnsure()
+    if Hud.gui and Hud.gui.Parent then return end
+    local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui",5)
+    if not pg then return end
+    local g = Instance.new("ScreenGui"); g.Name="EclypseHUD"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true; g.DisplayOrder=120; g.Parent=pg
+    Hud.gui=g
+    Hud.root = Instance.new("Frame", g); Hud.root.Name="Root"; Hud.root.AnchorPoint=Vector2.new(1,0); Hud.root.Position=UDim2.new(1,-16,0,14); Hud.root.Size=UDim2.fromOffset(240,36); Hud.root.BackgroundColor3=Color3.fromRGB(10,10,14); Hud.root.BackgroundTransparency=0.15; Hud.root.BorderSizePixel=0
+    Instance.new("UICorner", Hud.root).CornerRadius=UDim.new(0,10)
+    local st=Instance.new("UIStroke", Hud.root); st.Color=Color3.fromRGB(70,70,90); st.Transparency=0.35; st.Thickness=1
+    Hud.mark = Instance.new("Frame", Hud.root); Hud.mark.Name="Mark"; Hud.mark.BackgroundTransparency=1; Hud.mark.Size=UDim2.fromOffset(90,24); Hud.mark.Position=UDim2.fromOffset(10,6)
+    pcall(function() if EX and EX.makeLogo then EX.makeLogo(Hud.mark,22,{ZIndex=130,cut=Hud.root.BackgroundColor3}) end end)
+    Hud.list = Instance.new("Frame", Hud.root); Hud.list.Name="List"; Hud.list.BackgroundTransparency=1; Hud.list.Position=UDim2.fromOffset(10,34); Hud.list.Size=UDim2.new(1,-20,1,-40)
+    local ul=Instance.new("UIListLayout", Hud.list); ul.Padding=UDim.new(0,4); ul.SortOrder=Enum.SortOrder.LayoutOrder
+end
+local function hudRow(key,label)
+    if Hud.rows[key] and Hud.rows[key].Parent then return Hud.rows[key] end
+    hudEnsure(); if not Hud.list then return nil end
+    local r=Instance.new("Frame", Hud.list); r.Name=key; r.BackgroundTransparency=1; r.Size=UDim2.new(1,0,0,16)
+    local l=Instance.new("TextLabel", r); l.BackgroundTransparency=1; l.Size=UDim2.new(0.6,0,1,0); l.Font=Enum.Font.Gotham; l.TextSize=12; l.TextXAlignment=Enum.TextXAlignment.Left; l.TextColor3=Color3.fromRGB(210,210,220); l.Text=label
+    local v=Instance.new("TextLabel", r); v.BackgroundTransparency=1; v.Position=UDim2.new(0.6,0,0,0); v.Size=UDim2.new(0.4,0,1,0); v.Font=Enum.Font.GothamMedium; v.TextSize=12; v.TextXAlignment=Enum.TextXAlignment.Right; v.TextColor3=Color3.fromRGB(255,255,255); v.Text="off"
+    Hud.rows[key]={frame=r,val=v,label=l}
+    return Hud.rows[key]
+end
+local function setHudRow(key,label,on,text)
+    local row=hudRow(key,label); if not row then return end
+    row.frame.Visible = on and true or false
+    row.val.Text = text or (on and "ON" or "OFF")
+    row.val.TextColor3 = on and Color3.fromRGB(120,255,170) or Color3.fromRGB(180,180,190)
+end
+local function updateHud()
+    hudEnsure(); if not Hud.root then return end
+    local show = get("misc_watermark")
+    Hud.root.Visible = show and true or false
+    if not show then return end
+    local rowsOn=0
+    local function R(key,label,cond,val) setHudRow(key,label,cond,val); if cond then rowsOn=rowsOn+1 end end
+    R("noclip","Noclip", get("misc_noclip"), "ON")
+    R("fly","Fly", get("move_fly"), "ON")
+    R("speed","Speed", get("move_speed"), tostring(get("move_speedval") or 16))
+    R("aim","Aimbot", get("aim_on"), "ON")
+    R("esp","ESP", get("esp_box") or get("esp_name"), "ON")
+    R("autoshoot","AutoShoot", get("wpn_auto"), "ON")
+    R("infammo","Inf Ammo", get("wpn_infammo"), "ON")
+    R("norecoil","No Recoil", get("wpn_norecoil"), "ON")
+    Hud.root.Size = UDim2.fromOffset(240, math.max(36, 40 + rowsOn*20))
+end
+
+local noclipConn
+local function noclipSet(on)
+    if noclipConn then noclipConn:Disconnect(); noclipConn=nil end
+    if not on then return end
+    noclipConn = RunService.Stepped:Connect(function()
+        local c = LP.Character
+        if not c then return end
+        for _,p in ipairs(c:GetDescendants()) do
+            if p:IsA("BasePart") then p.CanCollide = false end
+        end
+    end)
 end
